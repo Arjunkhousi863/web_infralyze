@@ -1,0 +1,59 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AuthCard } from '@/components/auth/auth-card';
+import { Spinner } from '@/components/ui/spinner';
+import { useAuth } from '@/hooks/use-auth';
+import { usePageTitle } from '@/hooks/use-page-title';
+import { getErrorMessage } from '@/lib/errors';
+import { destinationFor } from '@/lib/roles';
+import { authService } from '@/services/auth.service';
+
+export function GoogleCallbackPage() {
+  usePageTitle('Signing in');
+  const { completeSession } = useAuth();
+  const navigate = useNavigate();
+  const started = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const providerError = params.get('error_description') || params.get('error');
+    if (providerError) {
+      setError(providerError);
+      return;
+    }
+    const code = params.get('code') || undefined;
+    const accessToken = hash.get('access_token') || undefined;
+    const refreshToken = hash.get('refresh_token') || undefined;
+    if (!code && !accessToken) {
+      setError('The sign-in redirect did not include a code.');
+      return;
+    }
+    void authService
+      .googleCallback({ code, access_token: accessToken, refresh_token: refreshToken })
+      .then((session) => {
+        completeSession(session);
+        if (!session.access_token) {
+          setError('Google sign-in did not return a session.');
+          return;
+        }
+        navigate(destinationFor(session.user.role, null), { replace: true });
+      })
+      .catch((caught: unknown) => setError(getErrorMessage(caught)));
+  }, [completeSession, navigate]);
+
+  return (
+    <AuthCard title="Signing you in" subtitle="Finishing the Google redirect." footer={null}>
+      {error ? (
+        <p className="text-sm font-medium text-rose-600">{error}</p>
+      ) : (
+        <p className="flex items-center gap-2 text-sm font-semibold text-muted">
+          <Spinner className="h-4 w-4" /> Contacting the auth service
+        </p>
+      )}
+    </AuthCard>
+  );
+}

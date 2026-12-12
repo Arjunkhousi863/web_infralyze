@@ -1,0 +1,70 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Container, PageHeader } from '@/components/layout/page';
+import { Badge } from '@/components/ui/badge';
+import { EmptyState, QueryState } from '@/components/ui/query-state';
+import { useAuth } from '@/hooks/use-auth';
+import { usePageTitle } from '@/hooks/use-page-title';
+import { isAdmin } from '@/lib/roles';
+import { globalKindLabel, searchSite } from '@/services/global-search';
+
+export function SearchPage() {
+  usePageTitle('Search');
+  const [params] = useSearchParams();
+  const q = params.get('q') ?? '';
+  const { user, status } = useAuth();
+  const signedIn = status === 'authenticated';
+  const admin = signedIn && isAdmin(user?.role);
+  const query = useQuery({
+    queryKey: ['global-search', q, signedIn, admin],
+    queryFn: () => searchSite(q, { signedIn, admin }),
+    enabled: q.trim().length >= 2 && status !== 'loading',
+  });
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Search"
+        title={q ? `Results for “${q}”` : 'Search the site'}
+        subtitle="Sections, SOR items, circulars, labs, tests, and acceptance criteria. Two characters minimum."
+      />
+      <Container className="py-10">
+        {q.trim().length < 2 ? (
+          <EmptyState
+            title="Type a little more"
+            body="Use the search in the header. A section name such as labs opens that section, and a matching name opens the page that contains it."
+          />
+        ) : (
+          <QueryState
+            isLoading={query.isLoading || status === 'loading'}
+            isError={query.isError}
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          >
+            {query.data?.length === 0 ? (
+              <EmptyState
+                title="No matches"
+                body="Nothing on the site matched that search. Try a section name, a lab, a test, or an item code."
+              />
+            ) : (
+              <ul className="space-y-3">
+                {query.data?.map((hit) => (
+                  <li key={`${hit.kind}-${hit.id}`}>
+                    <Link
+                      to={hit.href}
+                      className="block rounded-3xl border border-line bg-white p-5"
+                    >
+                      <Badge tone="brand">{globalKindLabel(hit.kind)}</Badge>
+                      <h2 className="mt-2 text-lg font-extrabold text-navy">{hit.title}</h2>
+                      <p className="mt-1 text-sm text-muted">{hit.subtitle}</p>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </QueryState>
+        )}
+      </Container>
+    </>
+  );
+}
