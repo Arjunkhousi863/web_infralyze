@@ -15,12 +15,13 @@ import { Logo } from '@/components/brand/logo';
 import { GlobalSearch } from '@/components/layout/global-search';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { BookmarkButton } from '@/components/workspace/bookmark-button';
 import { navItems, type NavMenuItem } from '@/config/site';
 import { useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/cn';
 import { fullName, initials } from '@/lib/format';
-import { isAdmin } from '@/lib/roles';
+import { isAdmin, isStaff } from '@/lib/roles';
 
 function menuActive(pathname: string, item: NavMenuItem) {
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
@@ -211,7 +212,8 @@ export function SiteHeader() {
           {status === 'loading' ? (
             <Spinner className="h-4 w-4 text-muted" />
           ) : user ? (
-            <div className="relative">
+            <div className="relative flex items-center gap-2">
+              {isStaff(user.role) ? <BookmarkButton compact className="hidden sm:inline-flex" /> : null}
               <button
                 type="button"
                 className="inline-flex items-center gap-2 rounded-full border border-line py-1 pl-1 pr-3 hover:bg-slate-50"

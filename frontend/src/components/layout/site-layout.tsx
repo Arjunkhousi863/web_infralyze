@@ -1,12 +1,20 @@
+import { useRef } from 'react';
 import { Outlet } from 'react-router-dom';
 import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 import { SiteFooter } from '@/components/layout/site-footer';
 import { SiteHeader } from '@/components/layout/site-header';
+import { useCopyOnDoubleClick } from '@/components/workspace/copy-on-dblclick';
 import { whatsappHref } from '@/config/site';
+import { useAuth } from '@/hooks/use-auth';
+import { isStaff } from '@/lib/roles';
 
 export function SiteLayout() {
   const channel = whatsappHref();
   const external = channel.startsWith('http');
+  const { user } = useAuth();
+  const contentRef = useRef<HTMLElement>(null);
+  useCopyOnDoubleClick(contentRef, isStaff(user?.role));
+
   return (
     <div className="flex min-h-screen flex-col bg-surface">
       <PageViewTracker />
@@ -17,7 +25,11 @@ export function SiteLayout() {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="content" className="flex-1">
+      <main
+        id="content"
+        ref={contentRef}
+        className="flex-1 [&_td]:cursor-copy [&_[data-copyable]]:cursor-copy"
+      >
         <Outlet />
       </main>
       <SiteFooter />

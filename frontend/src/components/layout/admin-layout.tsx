@@ -25,11 +25,13 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 import { Logo } from '@/components/brand/logo';
 import { Button } from '@/components/ui/button';
+import { BookmarkButton } from '@/components/workspace/bookmark-button';
+import { useCopyOnDoubleClick } from '@/components/workspace/copy-on-dblclick';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/cn';
 import { fullName } from '@/lib/format';
@@ -72,6 +74,7 @@ const collapseKey = 'infralyze.admin_sidebar_collapsed';
 export function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const contentRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -81,6 +84,7 @@ export function AdminLayout() {
     }
   });
   const groups = ['Main', 'Library', 'Engagement'];
+  useCopyOnDoubleClick(contentRef, true);
 
   useEffect(() => {
     try {
@@ -125,6 +129,7 @@ export function AdminLayout() {
             </Link>
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <BookmarkButton compact className="hidden sm:inline-flex" />
             <Link
               to="/admin/profile"
               className="hidden min-w-0 items-center rounded-full border border-line bg-surface px-3 py-1.5 md:flex"
@@ -251,7 +256,14 @@ export function AdminLayout() {
         </aside>
 
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <div className="px-4 py-6 sm:px-8 sm:py-8">
+          <div
+            ref={contentRef}
+            className="px-4 py-6 sm:px-8 sm:py-8 [&_td]:cursor-copy [&_[data-copyable]]:cursor-copy"
+          >
+            <p className="mb-4 text-xs text-muted">
+              Tip: double-click any table cell or field value to copy it. Use Bookmark to pin this
+              page for quick return.
+            </p>
             <Outlet />
           </div>
         </main>

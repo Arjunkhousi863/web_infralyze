@@ -1,0 +1,17 @@
+# Secrets
+.env
+frontend/.env
+!.env.example
+!frontend/.env.example
+
+# Node
+node_modules/
+frontend/dist/
+frontend/node_modules/
+*.local
+
+# Editor
+.idea/
+.DS_Store
+*.suo
+*.sw?

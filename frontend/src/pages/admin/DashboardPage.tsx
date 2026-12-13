@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { QueryState } from '@/components/ui/query-state';
+import { BookmarksPanel } from '@/components/workspace/bookmarks-panel';
 import {
   useAnalyticsContent,
   useAnalyticsDashboard,
@@ -248,6 +249,13 @@ export function DashboardPage() {
             </select>
           </label>
         )}
+      </div>
+
+      <div className="mt-5">
+        <BookmarksPanel
+          title="Bookmarked sections"
+          emptyHint="Open any admin page and tap Bookmark in the header to pin it here."
+        />
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">

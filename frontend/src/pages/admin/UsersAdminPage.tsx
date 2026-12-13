@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, MoreVertical, Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Copyable } from '@/components/ui/copyable';
 import { QueryState } from '@/components/ui/query-state';
 import { useAdminUsers } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
@@ -330,9 +331,17 @@ export function UsersAdminPage() {
                     return (
                       <tr key={item.id} className="border-t border-line align-middle">
                         <td className="px-4 py-3 text-muted">{index + 1}</td>
-                        <td className="px-4 py-3 font-semibold text-ink">{name}</td>
-                        <td className="px-4 py-3 text-ink">{item.email || '—'}</td>
-                        <td className="px-4 py-3 text-ink">{displayMobile(item.mobile)}</td>
+                        <td className="px-4 py-3 font-semibold text-ink">
+                          <Copyable value={name}>{name}</Copyable>
+                        </td>
+                        <td className="px-4 py-3 text-ink">
+                          <Copyable value={item.email || ''}>{item.email || '—'}</Copyable>
+                        </td>
+                        <td className="px-4 py-3 text-ink">
+                          <Copyable value={displayMobile(item.mobile)}>
+                            {displayMobile(item.mobile)}
+                          </Copyable>
+                        </td>
                         <td className="px-4 py-3">
                           <select
                             value={role}
