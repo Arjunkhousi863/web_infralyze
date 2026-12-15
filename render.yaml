@@ -2,12 +2,13 @@
 # Dashboard: New → Blueprint → connect this repo, or create a Static Site manually.
 services:
   - type: web
-    name: infralyze-web
+    name: web-infralyze
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
     autoDeployTrigger: commit
+    # Required for React Router deep links (/circulars/view/..., /admin, etc.)
     routes:
       - type: rewrite
         source: /*

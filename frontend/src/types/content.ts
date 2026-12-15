@@ -467,6 +467,46 @@ export type ChapterListParams = {
   search?: string;
 };
 
+export type ChapterItemTest = {
+  id: string;
+  chapter_item_id: string;
+  test_id: string;
+  test_name: string;
+  test_type?: string | null;
+  test_method?: string | null;
+  test_on?: string | null;
+  test_material?: string[];
+  frequency?: string | null;
+  acceptance_criteria?: string | null;
+  reference?: string | null;
+  remark?: string | null;
+  group_value?: string | null;
+  sort_order: number;
+  data_version: number;
+  created_at: string;
+};
+
+export type ChapterItemTestWrite = {
+  test_id: string;
+  group_value?: string;
+  frequency?: string;
+  acceptance_criteria?: string;
+  reference?: string;
+  remark?: string;
+  sort_order?: number;
+  data_version?: number;
+};
+
+export type ChapterItemTestGroup = {
+  group_value: string;
+  tests: ChapterItemTest[];
+};
+
+export type ChapterItemTestsGrouped = {
+  chapter_item_id: string;
+  groups: ChapterItemTestGroup[];
+};
+
 export type ChapterItem = {
   id: string;
   chapter_id: string;
@@ -489,6 +529,7 @@ export type ChapterItem = {
   added_by?: string | null;
   added_by_name?: string | null;
   created_at: string;
+  tests?: ChapterItemTest[];
 };
 
 export type ChapterItemWrite = {

@@ -1,8 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Breadcrumbs, Container } from '@/components/layout/page';
+import {
+  ChapterItemTestsEditor,
+  draftsFromGrouped,
+  draftsToReplaceRows,
+  type DraftChapterItemTest,
+} from '@/components/sor/chapter-item-tests-editor';
+import { ChapterItemTestsView } from '@/components/sor/chapter-item-tests-view';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
@@ -10,6 +17,8 @@ import {
   useChapter,
   useChapterItem,
   useChapterItems,
+  useChapterItemTestsGrouped,
+  useMasterTests,
   useProjectCategories,
   useTestLookups,
 } from '@/hooks/queries';
@@ -19,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { isAdmin } from '@/lib/roles';
+import { chapterItemTestsService } from '@/services/chapter-item-tests.service';
 import { chapterItemsService } from '@/services/chapter-items.service';
 
 function formatRate(value?: number | null): string {
@@ -64,14 +74,15 @@ export function ChapterItemDetailPage() {
   const chapter = useChapter(signedIn && Boolean(chapterId), admin, chapterId);
   const itemQuery = useChapterItem(signedIn && Boolean(itemId), admin, itemId);
   const items = useChapterItems(signedIn && Boolean(chapterId), admin, chapterId);
+  const testsGrouped = useChapterItemTestsGrouped(signedIn && Boolean(itemId) && admin, itemId);
+  const masterTests = useMasterTests(admin, true);
   const lookups = useTestLookups(admin);
   const [editing, setEditing] = useState(params.get('edit') === '1' && admin);
   const [scope, setScope] = useState('');
   const [tips, setTips] = useState('');
   const [materials, setMaterials] = useState<string[]>([]);
   const [operations, setOperations] = useState<string[]>([]);
-  const [materialPick, setMaterialPick] = useState('');
-  const [operationPick, setOperationPick] = useState('');
+  const [testRows, setTestRows] = useState<DraftChapterItemTest[]>([]);
 
   const item = itemQuery.data;
   usePageTitle(item ? `${item.item_number} ${item.title}` : 'Chapter item');
@@ -89,6 +100,11 @@ export function ChapterItemDetailPage() {
           : [],
     );
   }, [item]);
+
+  useEffect(() => {
+    if (!testsGrouped.data) return;
+    setTestRows(draftsFromGrouped(testsGrouped.data.groups));
+  }, [testsGrouped.data]);
 
   useEffect(() => {
     if (params.get('edit') === '1' && admin) setEditing(true);
@@ -110,17 +126,31 @@ export function ChapterItemDetailPage() {
     [lookups.data?.operations],
   );
 
+  const viewGroups = useMemo(() => {
+    if (testsGrouped.data?.groups?.length) return testsGrouped.data.groups;
+    if (!item?.tests?.length) return [];
+    const map = new Map<string, typeof item.tests>();
+    for (const test of item.tests) {
+      const key = test.group_value?.trim() || 'Ungrouped';
+      const list = map.get(key) ?? [];
+      list.push(test);
+      map.set(key, list);
+    }
+    return [...map.entries()].map(([group_value, tests]) => ({ group_value, tests }));
+  }, [testsGrouped.data, item?.tests]);
+
   async function refresh() {
     await Promise.all([
       client.invalidateQueries({ queryKey: ['chapter-item'] }),
       client.invalidateQueries({ queryKey: ['chapter-items'] }),
+      client.invalidateQueries({ queryKey: ['chapter-item-tests'] }),
     ]);
   }
 
   const save = useMutation({
     mutationFn: async () => {
       if (!item) throw new Error('Item not loaded');
-      return chapterItemsService.update(item.id, {
+      await chapterItemsService.update(item.id, {
         scope: scope.trim() || '',
         tips_and_tricks: tips.trim() || '',
         material: materials,
@@ -128,6 +158,7 @@ export function ChapterItemDetailPage() {
         construction_operation: operations[0] ?? '',
         data_version: Math.max(item.data_version || 1, 1),
       });
+      return chapterItemTestsService.replace(item.id, draftsToReplaceRows(testRows));
     },
     onSuccess: async () => {
       await refresh();
@@ -147,18 +178,19 @@ export function ChapterItemDetailPage() {
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
 
-  function addMaterial() {
-    const name = materialPick.trim();
-    if (!name) return;
-    if (!materials.includes(name)) setMaterials([...materials, name]);
-    setMaterialPick('');
-  }
-
-  function addOperation() {
-    const name = operationPick.trim();
-    if (!name) return;
-    if (!operations.includes(name)) setOperations([...operations, name]);
-    setOperationPick('');
+  function resetDraftFromServer() {
+    if (!item) return;
+    setScope(toEditorHtml(item.scope));
+    setTips(toEditorHtml(item.tips_and_tricks));
+    setMaterials(item.material ?? []);
+    setOperations(
+      item.construction_operations?.length
+        ? item.construction_operations
+        : item.construction_operation
+          ? [item.construction_operation]
+          : [],
+    );
+    setTestRows(draftsFromGrouped(testsGrouped.data?.groups ?? []));
   }
 
   const categoryName = category?.name ?? chapter.data?.project_category_name ?? 'SOR';
@@ -293,47 +325,17 @@ export function ChapterItemDetailPage() {
                   </section>
                 ) : null}
 
-                {(materials.length > 0 || operations.length > 0) && (
-                  <section className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:p-5">
-                    <span className="inline-flex rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">
-                      Quality Control Tests
-                    </span>
-                    {materials.length ? (
-                      <div className="mt-3">
-                        <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                          Material
-                        </p>
-                        <ul className="mt-2 flex flex-wrap gap-2">
-                          {materials.map((name) => (
-                            <li
-                              key={name}
-                              className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-ink ring-1 ring-emerald-200"
-                            >
-                              {name}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                    {operations.length ? (
-                      <div className="mt-3">
-                        <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                          Construction operation
-                        </p>
-                        <ul className="mt-2 flex flex-wrap gap-2">
-                          {operations.map((name) => (
-                            <li
-                              key={name}
-                              className="rounded-full bg-white px-3 py-1 text-sm font-semibold text-ink ring-1 ring-emerald-200"
-                            >
-                              {name}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                  </section>
-                )}
+                <ChapterItemTestsView
+                  groups={viewGroups}
+                  materials={item.material ?? []}
+                  operations={
+                    item.construction_operations?.length
+                      ? item.construction_operations
+                      : item.construction_operation
+                        ? [item.construction_operation]
+                        : []
+                  }
+                />
 
                 {item.tips_and_tricks?.trim() ? (
                   <section className="mt-4 rounded-xl border border-violet-200 bg-violet-50/70 p-4 sm:p-5">
@@ -367,115 +369,17 @@ export function ChapterItemDetailPage() {
                   </div>
                 </section>
 
-                <section className="overflow-hidden rounded-xl border border-line">
-                  <div className="bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white">
-                    Quality Control Tests
-                  </div>
-                  <div className="space-y-4 bg-white p-3 sm:p-4">
-                    <p className="text-xs leading-5 text-muted">
-                      Tip: In Frequency, Reference, Acceptance criteria, or Remark, wrap text as{' '}
-                      {'[<label>|<acceptance criteria name>]'} to turn it into a link.
-                    </p>
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                        Material
-                      </p>
-                      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                        <select
-                          value={materialPick}
-                          onChange={(event) => setMaterialPick(event.target.value)}
-                          className="h-10 w-full rounded-md border border-line bg-white px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
-                        >
-                          <option value="">Select material...</option>
-                          {materialOptions.map((name) => (
-                            <option key={name} value={name}>
-                              {name}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="inline-flex h-10 items-center justify-center gap-1 rounded-md border border-line px-3 text-sm font-semibold text-ink hover:bg-slate-50"
-                          onClick={addMaterial}
-                        >
-                          <Plus size={15} />
-                          Add
-                        </button>
-                      </div>
-                      {materials.length ? (
-                        <ul className="mt-3 flex flex-wrap gap-2">
-                          {materials.map((name) => (
-                            <li
-                              key={name}
-                              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-900"
-                            >
-                              {name}
-                              <button
-                                type="button"
-                                aria-label={`Remove ${name}`}
-                                className="grid h-5 w-5 place-items-center rounded-full hover:bg-emerald-100"
-                                onClick={() =>
-                                  setMaterials(materials.filter((itemName) => itemName !== name))
-                                }
-                              >
-                                <X size={12} />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wide text-muted">
-                        Construction Operation
-                      </p>
-                      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                        <select
-                          value={operationPick}
-                          onChange={(event) => setOperationPick(event.target.value)}
-                          className="h-10 w-full rounded-md border border-line bg-white px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
-                        >
-                          <option value="">Select construction operation...</option>
-                          {operationOptions.map((name) => (
-                            <option key={name} value={name}>
-                              {name}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="inline-flex h-10 items-center justify-center gap-1 rounded-md border border-line px-3 text-sm font-semibold text-ink hover:bg-slate-50"
-                          onClick={addOperation}
-                        >
-                          <Plus size={15} />
-                          Add
-                        </button>
-                      </div>
-                      {operations.length ? (
-                        <ul className="mt-3 flex flex-wrap gap-2">
-                          {operations.map((name) => (
-                            <li
-                              key={name}
-                              className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-900"
-                            >
-                              {name}
-                              <button
-                                type="button"
-                                aria-label={`Remove ${name}`}
-                                className="grid h-5 w-5 place-items-center rounded-full hover:bg-emerald-100"
-                                onClick={() =>
-                                  setOperations(operations.filter((itemName) => itemName !== name))
-                                }
-                              >
-                                <X size={12} />
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  </div>
-                </section>
+                <ChapterItemTestsEditor
+                  materials={materials}
+                  operations={operations}
+                  materialOptions={materialOptions}
+                  operationOptions={operationOptions}
+                  rows={testRows}
+                  masterTests={masterTests.data ?? []}
+                  onMaterialsChange={setMaterials}
+                  onOperationsChange={setOperations}
+                  onRowsChange={setTestRows}
+                />
 
                 <section className="overflow-hidden rounded-xl border border-line">
                   <div className="bg-violet-600 px-4 py-2.5 text-sm font-bold text-white">
@@ -496,16 +400,7 @@ export function ChapterItemDetailPage() {
                     className="h-9 rounded-md border border-brand px-4 text-sm font-semibold text-brand hover:bg-blue-50"
                     onClick={() => {
                       setEditing(false);
-                      setScope(toEditorHtml(item.scope));
-                      setTips(toEditorHtml(item.tips_and_tricks));
-                      setMaterials(item.material ?? []);
-                      setOperations(
-                        item.construction_operations?.length
-                          ? item.construction_operations
-                          : item.construction_operation
-                            ? [item.construction_operation]
-                            : [],
-                      );
+                      resetDraftFromServer();
                     }}
                   >
                     Cancel

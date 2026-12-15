@@ -214,7 +214,8 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
       </Link>
       <h1 className="mt-3 text-2xl font-extrabold text-navy">Chapters</h1>
       <p className="mt-1 text-sm leading-6 text-muted">
-        {category.name}. Add, edit, or delete chapters for this SOR.
+        {category.name}. Manage chapters here, then open Items to add chapter items and link quality
+        control tests (SORs → Chapters → Items → Tests).
       </p>
 
       <form

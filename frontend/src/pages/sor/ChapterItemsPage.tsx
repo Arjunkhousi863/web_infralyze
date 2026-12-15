@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Copy, Eye, Filter, GripVertical, Pencil, Search, Trash2 } from 'lucide-react';
+import { Copy, Eye, Filter, FlaskConical, GripVertical, Pencil, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumbs, Container } from '@/components/layout/page';
@@ -585,6 +585,19 @@ export function ChapterItemsPage() {
                                   </button>
                                   {admin ? (
                                     <>
+                                      <button
+                                        type="button"
+                                        aria-label={`Manage tests for ${item.item_number}`}
+                                        title="Manage quality control tests"
+                                        className="grid h-8 w-8 place-items-center rounded-lg text-emerald-700 hover:bg-emerald-50"
+                                        onClick={() =>
+                                          navigate(
+                                            `/sors/${slug}/chapters/${chapterId}/items/${item.id}?edit=1`,
+                                          )
+                                        }
+                                      >
+                                        <FlaskConical size={15} />
+                                      </button>
                                       <button
                                         type="button"
                                         aria-label={`Edit ${item.item_number}`}

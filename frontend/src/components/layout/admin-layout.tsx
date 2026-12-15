@@ -51,7 +51,12 @@ const links = [
     icon: FolderKanban,
     group: 'Library',
   },
-  { to: '/admin/chapters', label: 'Chapters', icon: BookOpen, group: 'Library' },
+  {
+    to: '/admin/chapters',
+    label: 'Chapters & items',
+    icon: BookOpen,
+    group: 'Library',
+  },
   { to: '/admin/labs', label: 'Labs', icon: FlaskConical, group: 'Library' },
   { to: '/admin/test-types', label: 'Test types', icon: ClipboardList, group: 'Library' },
   { to: '/admin/test-materials', label: 'Test materials', icon: Boxes, group: 'Library' },

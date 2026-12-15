@@ -39,6 +39,23 @@ The SOR, circulars, codes, labs, and quiz ship with the frontend as sample recor
 
 This app is a Vite SPA. Deploy it as a **Static Site**.
 
+### Fix “Not Found” on `/circulars/view/...` (and other deep links)
+
+Local Vite rewrites unknown paths to `index.html`. Render does **not**, unless you add a rewrite.
+
+In **Render Dashboard** → your static site (`web-infralyze`) → **Redirects/Rewrites** → **Add Rule**:
+
+| Field | Value |
+| --- | --- |
+| Source | `/*` |
+| Destination | `/index.html` |
+| Action | **Rewrite** |
+
+Save. No redeploy needed for rewrite rules. Then open again:  
+`https://web-infralyze.onrender.com/circulars/view/<id>`
+
+Without this rule, a new tab to any client route returns plain `Not Found`.
+
 ### Option A — Blueprint (`render.yaml`)
 
 1. Push this repo to GitHub (already: `web_infralyze`).

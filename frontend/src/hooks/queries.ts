@@ -21,6 +21,7 @@ import {
 import { testsService } from '@/services/tests.service';
 import { circularsService } from '@/services/circulars.service';
 import { chapterItemsService } from '@/services/chapter-items.service';
+import { chapterItemTestsService } from '@/services/chapter-item-tests.service';
 import { chaptersService } from '@/services/chapters.service';
 import { usersService } from '@/services/users.service';
 import { rolePermissionsService } from '@/services/role-permissions.service';
@@ -76,6 +77,8 @@ export const queryKeys = {
     ['chapter-items', admin ? 'admin' : 'user', chapterId] as const,
   chapterItem: (admin: boolean, itemId: string) =>
     ['chapter-item', admin ? 'admin' : 'user', itemId] as const,
+  chapterItemTestsGrouped: (itemId: string) =>
+    ['chapter-item-tests', 'grouped', itemId] as const,
   adminUsers: (role: string, search: string) => ['admin', 'users', role, search] as const,
   adminRolePermissions: ['admin', 'role-permissions'] as const,
   myRolePermissions: ['role-permissions', 'me'] as const,
@@ -478,6 +481,14 @@ export function useChapterItem(enabled: boolean, admin: boolean, itemId: string)
   return useQuery({
     queryKey: queryKeys.chapterItem(admin, itemId),
     queryFn: () => chapterItemsService.get(itemId, admin),
+    enabled: enabled && Boolean(itemId),
+  });
+}
+
+export function useChapterItemTestsGrouped(enabled: boolean, itemId: string) {
+  return useQuery({
+    queryKey: queryKeys.chapterItemTestsGrouped(itemId),
+    queryFn: () => chapterItemTestsService.listGrouped(itemId),
     enabled: enabled && Boolean(itemId),
   });
 }
