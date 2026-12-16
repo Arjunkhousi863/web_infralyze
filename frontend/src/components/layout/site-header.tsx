@@ -21,7 +21,7 @@ import { useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/cn';
 import { fullName, initials } from '@/lib/format';
-import { isAdmin, isStaff } from '@/lib/roles';
+import { isAdmin } from '@/lib/roles';
 
 function menuActive(pathname: string, item: NavMenuItem) {
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
@@ -213,7 +213,7 @@ export function SiteHeader() {
             <Spinner className="h-4 w-4 text-muted" />
           ) : user ? (
             <div className="relative flex items-center gap-2">
-              {isStaff(user.role) ? <BookmarkButton compact className="hidden sm:inline-flex" /> : null}
+              <BookmarkButton compact className="hidden sm:inline-flex" />
               <button
                 type="button"
                 className="inline-flex items-center gap-2 rounded-full border border-line py-1 pl-1 pr-3 hover:bg-slate-50"
@@ -282,6 +282,11 @@ export function SiteHeader() {
       {mobileOpen ? (
         <div className="border-t border-line bg-white px-4 py-4 sm:px-5 lg:hidden">
           <GlobalSearch variant="mobile" onNavigate={() => setMobileOpen(false)} />
+          {user ? (
+            <div className="mb-3">
+              <BookmarkButton className="w-full" />
+            </div>
+          ) : null}
           <div className="flex flex-col gap-1">
             {navItems.map((item) =>
               'menu' in item && item.menu ? (

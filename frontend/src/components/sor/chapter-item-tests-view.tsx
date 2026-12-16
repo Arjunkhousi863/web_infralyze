@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { RichText } from '@/components/ui/rich-text';
 import type { ChapterItemTest, ChapterItemTestGroup } from '@/types/content';
 
 function TestCard({ test }: { test: ChapterItemTest }) {
@@ -13,28 +14,30 @@ function TestCard({ test }: { test: ChapterItemTest }) {
       <dl className="mt-3 space-y-2 text-sm">
         <div>
           <dt className="text-xs font-bold uppercase tracking-wide text-muted">Frequency</dt>
-          <dd className="mt-0.5 whitespace-pre-wrap text-ink">
-            {test.frequency?.trim() || '—'}
+          <dd className="mt-0.5 text-ink">
+            <RichText value={test.frequency} className="text-sm" />
           </dd>
         </div>
         <div>
           <dt className="text-xs font-bold uppercase tracking-wide text-muted">
             Acceptance criteria
           </dt>
-          <dd className="mt-0.5 whitespace-pre-wrap text-ink">
-            {test.acceptance_criteria?.trim() || '—'}
+          <dd className="mt-0.5 text-ink">
+            <RichText value={test.acceptance_criteria} className="text-sm" />
           </dd>
         </div>
         <div>
           <dt className="text-xs font-bold uppercase tracking-wide text-muted">Reference</dt>
-          <dd className="mt-0.5 whitespace-pre-wrap text-ink">
-            {test.reference?.trim() || '—'}
+          <dd className="mt-0.5 text-ink">
+            <RichText value={test.reference} className="text-sm" />
           </dd>
         </div>
         {test.remark?.trim() ? (
           <div>
             <dt className="text-xs font-bold uppercase tracking-wide text-muted">Remark</dt>
-            <dd className="mt-0.5 whitespace-pre-wrap text-ink">{test.remark}</dd>
+            <dd className="mt-0.5 text-ink">
+              <RichText value={test.remark} className="text-sm" />
+            </dd>
           </div>
         ) : null}
       </dl>

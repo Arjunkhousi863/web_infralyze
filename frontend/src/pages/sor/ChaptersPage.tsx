@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumbs, Container, PageHeader } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
+import { InlineRichText } from '@/components/ui/rich-text';
 import { useChapters, useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
@@ -149,7 +150,7 @@ export function ChaptersPage() {
                           </td>
                           <td className="px-4 py-3 font-medium text-brand">{chapter.title}</td>
                           <td className="max-w-sm px-4 py-3 text-muted">
-                            {chapter.description?.trim() || '—'}
+                            <InlineRichText value={chapter.description} />
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-muted">
                             {formatAddedDate(chapter.created_at)}

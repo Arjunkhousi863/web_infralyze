@@ -11,6 +11,7 @@ import {
 } from '@/components/sor/chapter-item-tests-editor';
 import { ChapterItemTestsView } from '@/components/sor/chapter-item-tests-view';
 import { QueryState } from '@/components/ui/query-state';
+import { RichText } from '@/components/ui/rich-text';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -26,7 +27,6 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
-import { sanitizeHtml } from '@/lib/sanitize-html';
 import { isAdmin } from '@/lib/roles';
 import { chapterItemTestsService } from '@/services/chapter-item-tests.service';
 import { chapterItemsService } from '@/services/chapter-items.service';
@@ -44,20 +44,6 @@ function toEditorHtml(value?: string | null): string {
     .split(/\n+/)
     .map((line) => `<p>${line.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`)
     .join('');
-}
-
-function HtmlOrText({ value }: { value?: string | null }) {
-  const text = value?.trim() ?? '';
-  if (!text) return <p className="text-sm text-muted">—</p>;
-  if (/<\/?[a-z][\s\S]*>/i.test(text)) {
-    return (
-      <div
-        className="prose prose-sm max-w-none text-ink [&_a]:text-brand [&_p]:my-2 [&_p]:leading-6"
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(text) }}
-      />
-    );
-  }
-  return <p className="whitespace-pre-wrap text-sm leading-6 text-ink">{text}</p>;
 }
 
 export function ChapterItemDetailPage() {
@@ -308,7 +294,7 @@ export function ChapterItemDetailPage() {
                 Unit: {item.unit?.trim() || '—'} · Rate: {formatRate(item.rate)}
               </p>
               <div className="mt-3">
-                <HtmlOrText value={item.description} />
+                <RichText value={item.description} />
               </div>
             </section>
 
@@ -320,7 +306,7 @@ export function ChapterItemDetailPage() {
                       Editor&apos;s Note
                     </span>
                     <div className="mt-3">
-                      <HtmlOrText value={item.scope} />
+                      <RichText value={item.scope} />
                     </div>
                   </section>
                 ) : null}
@@ -343,7 +329,7 @@ export function ChapterItemDetailPage() {
                       Tips and Tricks
                     </span>
                     <div className="mt-3">
-                      <HtmlOrText value={item.tips_and_tricks} />
+                      <RichText value={item.tips_and_tricks} />
                     </div>
                   </section>
                 ) : null}

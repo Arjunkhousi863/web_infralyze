@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumbs, Container } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
+import { InlineRichText } from '@/components/ui/rich-text';
 import { Spinner } from '@/components/ui/spinner';
 import {
   useChapter,
@@ -557,7 +558,7 @@ export function ChapterItemsPage() {
                                 {item.title}
                               </td>
                               <td className="max-w-md px-3 py-3 text-muted">
-                                {item.description?.trim() || '—'}
+                                <InlineRichText value={item.description} />
                               </td>
                               <td className="whitespace-nowrap px-3 py-3">
                                 {item.unit?.trim() || '—'}
