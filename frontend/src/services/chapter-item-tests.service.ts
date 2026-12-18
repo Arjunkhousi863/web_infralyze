@@ -13,7 +13,7 @@ export const chapterItemTestsService = {
   ): Promise<ChapterItemTestsGrouped> {
     const path = admin
       ? `/api/v1/chapter-items/${itemId}/tests/admin/grouped`
-      : `/api/v1/chapter-items/${itemId}/tests/grouped`;
+      : `/api/v1/user/chapter-items/${itemId}/tests/grouped`;
     const { data } = await authHttp.get<ChapterItemTestsGrouped>(path, {
       params: dataVersion != null ? { data_version: dataVersion } : undefined,
     });

@@ -43,7 +43,7 @@ export function PlansPage() {
   const toast = useToast();
   const client = useQueryClient();
   const signedIn = status === 'authenticated';
-  const plansQuery = useBillingPlans(null, signedIn);
+  const plansQuery = useBillingPlans(null, status !== 'loading', signedIn);
   const entitlementsQuery = useMyBillingEntitlements(signedIn);
   const categoriesQuery = useProjectCategories();
   const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
@@ -121,31 +121,23 @@ export function PlansPage() {
           <div className="flex justify-center py-20 text-muted">
             <Spinner />
           </div>
-        ) : !signedIn ? (
-          <div className="mx-auto max-w-xl rounded-3xl border border-line bg-white px-6 py-10 text-center shadow-sm">
-            <Sparkles className="mx-auto text-brand" size={28} />
-            <h2 className="mt-4 text-xl font-extrabold text-navy">Sign in to view plans</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">
-              Plans unlock versioned SOR content for your account. Log in or create an account to see
-              prices, eligibility, and buy.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link
-                to={`/login?next=${encodeURIComponent('/plans')}`}
-                className="inline-flex h-11 items-center justify-center rounded-full bg-navy px-5 text-sm font-semibold text-white hover:bg-navy/90"
-              >
-                Log in
-              </Link>
-              <Link
-                to={`/register?next=${encodeURIComponent('/plans')}`}
-                className="inline-flex h-11 items-center justify-center rounded-full border border-line bg-white px-5 text-sm font-semibold text-ink hover:bg-slate-50"
-              >
-                Sign up
-              </Link>
-            </div>
-          </div>
         ) : (
           <>
+            {!signedIn ? (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm">
+                <span className="inline-flex items-center gap-2 text-ink">
+                  <Sparkles className="text-brand" size={16} />
+                  Log in to check eligibility and buy a plan.
+                </span>
+                <Link
+                  to={`/login?next=${encodeURIComponent('/plans')}`}
+                  className="inline-flex h-9 items-center justify-center rounded-full bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90"
+                >
+                  Log in
+                </Link>
+              </div>
+            ) : null}
+
             {entitlementsQuery.data?.has_full_admin_access ? (
               <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                 Your admin role already has full library access. You can still test purchases below.

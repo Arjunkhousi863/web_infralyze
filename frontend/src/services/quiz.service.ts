@@ -39,13 +39,13 @@ export const quizService = {
   },
   async answerKey(attemptId: string, guestToken?: string | null): Promise<QuizAttemptDetail> {
     const { data } = await authHttp.get<QuizAttemptDetail>(
-      `/api/v1/quiz/attempts/${attemptId}/answer-key`,
+      `/api/v1/user/quiz/attempts/${attemptId}/answer-key`,
       { params: guestToken ? { guest_token: guestToken } : undefined },
     );
     return data;
   },
   async myAttempts(limit = 20): Promise<QuizAttemptSummary[]> {
-    const { data } = await authHttp.get<QuizAttemptSummary[]>('/api/v1/quiz/me/attempts', {
+    const { data } = await authHttp.get<QuizAttemptSummary[]>('/api/v1/user/quiz/me/attempts', {
       params: { limit },
     });
     return data;

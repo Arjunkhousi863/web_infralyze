@@ -119,7 +119,7 @@ export function cachedCirculars(admin: boolean): CircularRecord[] | null {
 }
 
 async function listPage(admin: boolean, offset: number, limit = pageSize): Promise<CircularRecord[]> {
-  const path = admin ? '/api/v1/circulars/admin' : '/api/v1/circulars';
+  const path = admin ? '/api/v1/circulars/admin' : '/api/v1/user/circulars';
   const { data } = await authHttp.get<unknown>(path, {
     params: listParams(offset, limit),
     timeout: 60000,
@@ -192,7 +192,7 @@ export const circularsService = {
     return promise;
   },
   async get(id: string, admin: boolean): Promise<CircularRecord> {
-    const path = admin ? `/api/v1/circulars/admin/${id}` : `/api/v1/circulars/${id}`;
+    const path = admin ? `/api/v1/circulars/admin/${id}` : `/api/v1/user/circulars/${id}`;
     const { data } = await authHttp.get<unknown>(path);
     return normalizeCircular(data);
   },

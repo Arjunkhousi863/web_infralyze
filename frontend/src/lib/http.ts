@@ -20,9 +20,24 @@ const publicAuthPaths = [
   '/auth/phone/verify-otp',
 ];
 
+const optionalAuthPaths = [
+  '/api/v1/user/project-categories',
+  '/api/v1/user/chapters',
+  '/api/v1/user/chapter-items',
+  '/api/v1/user/circulars',
+  '/api/v1/user/circular-categories',
+  '/api/v1/user/circular-issuers',
+  '/api/v1/user/billing/plans',
+];
+
 function isPublicAuth(url?: string): boolean {
   if (!url) return false;
   return publicAuthPaths.some((part) => url.includes(part));
+}
+
+function isOptionalAuth(url?: string): boolean {
+  if (!url) return false;
+  return optionalAuthPaths.some((part) => url.startsWith(part));
 }
 
 function attachToken(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
@@ -68,7 +83,12 @@ function installRefresh(client: AxiosInstance): void {
       config._retry = true;
       const token = await refreshAccessToken();
       if (!token) {
+        authStorage.clear();
         sessionEvents.emitExpired();
+        if (isOptionalAuth(config.url)) {
+          delete config.headers.Authorization;
+          return client(config);
+        }
         return Promise.reject(error);
       }
       config.headers.Authorization = `Bearer ${token}`;

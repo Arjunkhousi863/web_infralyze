@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, FileText, Filter, Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
@@ -56,7 +56,7 @@ export function CircularsPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (!signedIn) return;
+    if (status === 'loading') return;
     let cancelled = false;
     const cached = cachedCirculars(admin);
     if (cached?.length) {
@@ -92,7 +92,7 @@ export function CircularsPage() {
     return () => {
       cancelled = true;
     };
-  }, [signedIn, admin, reloadKey]);
+  }, [status, admin, reloadKey]);
 
   const query = {
     data: records,
@@ -311,35 +311,6 @@ export function CircularsPage() {
           <Spinner />
           Loading circulars
         </span>
-      </div>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <div className="px-4 py-6 sm:px-5">
-        <h1 className="text-2xl font-extrabold tracking-tight text-navy">Circulars</h1>
-        <p className="mt-1 text-sm text-muted">Departmental circulars for civil engineering teams.</p>
-        <div className="mt-6 rounded-xl border border-line bg-white px-6 py-12 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-navy">Log in to see circulars</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-            Sign in first to view departmental circulars.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/login?next=%2Fcirculars"
-              className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex h-9 items-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50"
-            >
-              Create an account
-            </Link>
-          </div>
-        </div>
       </div>
     );
   }

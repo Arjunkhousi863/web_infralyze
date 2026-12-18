@@ -7,6 +7,10 @@ import type {
 } from '@/types/content';
 
 export const circularCategoriesService = {
+  async listPublic(): Promise<CircularCategory[]> {
+    const { data } = await authHttp.get<CircularCategory[]>('/api/v1/user/circular-categories');
+    return data;
+  },
   async list(): Promise<CircularCategory[]> {
     const { data } = await authHttp.get<CircularCategory[]>('/api/v1/circular-categories/admin');
     return data;
@@ -31,6 +35,10 @@ export const circularCategoriesService = {
 };
 
 export const circularIssuersService = {
+  async listPublic(): Promise<CircularIssuer[]> {
+    const { data } = await authHttp.get<CircularIssuer[]>('/api/v1/user/circular-issuers');
+    return data;
+  },
   async list(): Promise<CircularIssuer[]> {
     const { data } = await authHttp.get<CircularIssuer[]>('/api/v1/circular-issuers/admin');
     return data;

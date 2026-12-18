@@ -193,7 +193,7 @@ export const testsService = {
     );
   },
   async listTests(admin: boolean): Promise<MasterTest[]> {
-    const path = admin ? '/api/v1/tests/admin' : '/api/v1/tests';
+    const path = admin ? '/api/v1/tests/admin' : '/api/v1/user/tests';
     const items: MasterTest[] = [];
     const limit = 500;
     let offset = 0;
@@ -207,7 +207,7 @@ export const testsService = {
     return items;
   },
   async getTest(id: string, admin: boolean): Promise<MasterTest> {
-    const path = admin ? `/api/v1/tests/admin/${id}` : `/api/v1/tests/${id}`;
+    const path = admin ? `/api/v1/tests/admin/${id}` : `/api/v1/user/tests/${id}`;
     const { data } = await authHttp.get<unknown>(path);
     return normalizeMasterTest(data);
   },
@@ -223,7 +223,7 @@ export const testsService = {
     await authHttp.delete(`/api/v1/tests/admin/${id}`);
   },
   async listCriteria(admin: boolean): Promise<AcceptanceCriterion[]> {
-    const path = admin ? '/api/v1/acceptance-criteria/admin' : '/api/v1/acceptance-criteria';
+    const path = admin ? '/api/v1/acceptance-criteria/admin' : '/api/v1/user/acceptance-criteria';
     const items: AcceptanceCriterion[] = [];
     const limit = 500;
     let offset = 0;
@@ -239,7 +239,7 @@ export const testsService = {
   async getCriterion(id: string, admin: boolean): Promise<AcceptanceCriterion> {
     const path = admin
       ? `/api/v1/acceptance-criteria/admin/${id}`
-      : `/api/v1/acceptance-criteria/${id}`;
+      : `/api/v1/user/acceptance-criteria/${id}`;
     const { data } = await authHttp.get<unknown>(path);
     return normalizeCriterion(data);
   },

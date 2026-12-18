@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Breadcrumbs, Container } from '@/components/layout/page';
 import { SorPager } from '@/components/sor/sor-pager';
 import {
@@ -59,10 +59,11 @@ export function ChapterItemDetailPage() {
   const client = useQueryClient();
   const categories = useProjectCategories();
   const category = categories.data?.find((item) => item.slug === slug);
-  const chapter = useChapter(signedIn && Boolean(chapterId), admin, chapterId);
-  const itemQuery = useChapterItem(signedIn && Boolean(itemId), admin, itemId);
-  const items = useChapterItems(signedIn && Boolean(chapterId), admin, chapterId);
-  const testsGrouped = useChapterItemTestsGrouped(signedIn && Boolean(itemId), admin, itemId);
+  const ready = status !== 'loading';
+  const chapter = useChapter(ready && Boolean(chapterId), admin, chapterId);
+  const itemQuery = useChapterItem(ready && Boolean(itemId), admin, itemId);
+  const items = useChapterItems(ready && Boolean(chapterId), admin, chapterId);
+  const testsGrouped = useChapterItemTestsGrouped(ready && Boolean(itemId), admin, itemId);
   const masterTests = useMasterTests(admin, true);
   const lookups = useTestLookups(admin);
   const criteria = useAcceptanceCriteria(signedIn, admin);
@@ -200,33 +201,6 @@ export function ChapterItemDetailPage() {
           Loading item
         </span>
       </div>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <Container wide className="py-8">
-        <div className="rounded-xl border border-line bg-white px-6 py-12 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-navy">Log in to see this item</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-            Sign in first to view chapter item details.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to={`/login?next=${encodeURIComponent(`/sors/${slug}/chapters/${chapterId}/items/${itemId}`)}`}
-              className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex h-9 items-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50"
-            >
-              Sign up
-            </Link>
-          </div>
-        </div>
-      </Container>
     );
   }
 

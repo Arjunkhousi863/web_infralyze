@@ -17,7 +17,7 @@ export function ChaptersPage() {
   const categories = useProjectCategories();
   const category = categories.data?.find((item) => item.slug === slug);
   const chapters = useChapters(
-    signedIn && Boolean(category) && !category?.coming_soon,
+    status !== 'loading' && Boolean(category) && !category?.coming_soon,
     false,
     category?.id ?? '',
   );
@@ -57,27 +57,6 @@ export function ChaptersPage() {
             title="Coming soon"
             body="Chapters for this schedule will appear here once it is published."
           />
-        ) : !signedIn ? (
-          <div className="rounded-xl border border-line bg-white px-6 py-12 text-center shadow-sm">
-            <h2 className="text-lg font-bold text-navy">Log in to see chapters</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-              Sign in first to view the chapters in this schedule.
-            </p>
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                to={`/login?next=${encodeURIComponent(`/sors/${slug}`)}`}
-                className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
-              >
-                Log in
-              </Link>
-              <Link
-                to="/register"
-                className="inline-flex h-9 items-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50"
-              >
-                Sign up
-              </Link>
-            </div>
-          </div>
         ) : (
           <QueryState
             isLoading={chapters.isLoading}

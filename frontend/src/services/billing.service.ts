@@ -34,7 +34,7 @@ export const billingService = {
   },
 
   async listPlans(projectCategoryId?: string | null): Promise<BillingPlan[]> {
-    const { data } = await authHttp.get<BillingPlan[]>('/api/v1/billing/plans', {
+    const { data } = await authHttp.get<BillingPlan[]>('/api/v1/user/billing/plans', {
       params: {
         project_category_id: projectCategoryId || undefined,
       },
@@ -44,7 +44,7 @@ export const billingService = {
 
   async createOrder(input: CreateOrderRequest): Promise<CreateOrderResponse> {
     const { data } = await authHttp.post<CreateOrderResponse>(
-      '/api/v1/billing/payments/create-order',
+      '/api/v1/user/billing/payments/create-order',
       input,
     );
     return data;
@@ -52,14 +52,14 @@ export const billingService = {
 
   async verifyPayment(input: VerifyPaymentRequest): Promise<VerifyPaymentResponse> {
     const { data } = await authHttp.post<VerifyPaymentResponse>(
-      '/api/v1/billing/payments/verify',
+      '/api/v1/user/billing/payments/verify',
       input,
     );
     return data;
   },
 
   async myEntitlements(): Promise<UserAccessSummary> {
-    const { data } = await authHttp.get<UserAccessSummary>('/api/v1/billing/me/entitlements');
+    const { data } = await authHttp.get<UserAccessSummary>('/api/v1/user/billing/me/entitlements');
     return data;
   },
 };

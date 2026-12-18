@@ -13,7 +13,7 @@ import type {
 
 export const analyticsService = {
   async trackPageView(path: string): Promise<PageViewTrackResponse> {
-    const { data } = await authHttp.post<PageViewTrackResponse>('/api/v1/analytics/page-views', {
+    const { data } = await authHttp.post<PageViewTrackResponse>('/api/v1/user/analytics/page-views', {
       path,
     });
     return data;

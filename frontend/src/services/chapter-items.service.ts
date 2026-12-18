@@ -29,12 +29,12 @@ async function listAll(path: string, input: ChapterItemListParams = {}): Promise
 
 export const chapterItemsService = {
   list(admin: boolean, input: ChapterItemListParams = {}) {
-    return listAll(admin ? '/api/v1/chapter-items/admin' : '/api/v1/chapter-items', input);
+    return listAll(admin ? '/api/v1/chapter-items/admin' : '/api/v1/user/chapter-items', input);
   },
   async get(itemId: string, admin: boolean): Promise<ChapterItem> {
     const path = admin
       ? `/api/v1/chapter-items/admin/${itemId}`
-      : `/api/v1/chapter-items/${itemId}`;
+      : `/api/v1/user/chapter-items/${itemId}`;
     const { data } = await authHttp.get<ChapterItem>(path);
     return data;
   },

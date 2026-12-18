@@ -136,14 +136,13 @@ export function useCircularRecord(id: string, admin: boolean, enabled = true) {
   });
 }
 
-export function useCircularLookups(enabled: boolean) {
+export function useCircularLookups(admin: boolean) {
   return useQuery({
-    queryKey: queryKeys.circularLookups,
-    enabled,
+    queryKey: [...queryKeys.circularLookups, admin ? 'admin' : 'user'],
     queryFn: async () => {
       const [categories, issuers] = await Promise.all([
-        circularCategoriesService.list(),
-        circularIssuersService.list(),
+        admin ? circularCategoriesService.list() : circularCategoriesService.listPublic(),
+        admin ? circularIssuersService.list() : circularIssuersService.listPublic(),
       ]);
       const byOrder = <T extends { sort_order?: number; name: string }>(items: T[]) =>
         [...items].sort(
@@ -351,10 +350,14 @@ export function useAdminBillingPlans(projectCategoryId?: string | null, enabled 
   });
 }
 
-export function useBillingPlans(projectCategoryId?: string | null, enabled = true) {
+export function useBillingPlans(
+  projectCategoryId?: string | null,
+  enabled = true,
+  signedIn = true,
+) {
   const categoryId = projectCategoryId || '';
   return useQuery({
-    queryKey: queryKeys.billingPlans(categoryId),
+    queryKey: [...queryKeys.billingPlans(categoryId), signedIn ? 'user' : 'guest'],
     queryFn: () => billingService.listPlans(categoryId || null),
     enabled,
   });

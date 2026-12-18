@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, Eye, Filter, FlaskConical, GripVertical, Pencil, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumbs, Container } from '@/components/layout/page';
 import { SorPager } from '@/components/sor/sor-pager';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
@@ -77,13 +77,10 @@ export function ChapterItemsPage() {
   const client = useQueryClient();
   const categories = useProjectCategories();
   const category = categories.data?.find((item) => item.slug === slug);
-  const chapter = useChapter(signedIn && Boolean(chapterId), admin, chapterId);
-  const chapters = useChapters(
-    signedIn && Boolean(category?.id),
-    false,
-    category?.id ?? '',
-  );
-  const items = useChapterItems(signedIn && Boolean(chapterId), admin, chapterId);
+  const ready = status !== 'loading';
+  const chapter = useChapter(ready && Boolean(chapterId), admin, chapterId);
+  const chapters = useChapters(ready && Boolean(category?.id), false, category?.id ?? '');
+  const items = useChapterItems(ready && Boolean(chapterId), admin, chapterId);
   const [search, setSearch] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [form, setForm] = useState<FormState>(blankForm());
@@ -272,35 +269,6 @@ export function ChapterItemsPage() {
           Loading chapter items
         </span>
       </div>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <Container wide className="py-8">
-        <h1 className="text-2xl font-extrabold tracking-tight text-navy">Chapter items</h1>
-        <p className="mt-1 text-sm text-muted">SOR items for the selected chapter.</p>
-        <div className="mt-6 rounded-xl border border-line bg-white px-6 py-12 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-navy">Log in to see chapter items</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-            Sign in first to view the items in this chapter.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to={`/login?next=${encodeURIComponent(`/sors/${slug}/chapters/${chapterId}`)}`}
-              className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex h-9 items-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50"
-            >
-              Sign up
-            </Link>
-          </div>
-        </div>
-      </Container>
     );
   }
 

@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { authHttp } from '@/lib/http';
 import type { ProjectCategory, ProjectCategoryWrite } from '@/types/content';
 
@@ -13,6 +14,12 @@ function appendForm(body: FormData, input: ProjectCategoryWrite): void {
 
 export const projectCategoriesService = {
   async listPublic(): Promise<ProjectCategory[]> {
+    try {
+      const { data } = await authHttp.get<ProjectCategory[]>('/api/v1/user/project-categories');
+      return data;
+    } catch (error) {
+      if (!axios.isAxiosError(error) || error.response?.status !== 404) throw error;
+    }
     const { data } = await authHttp.get<ProjectCategory[]>('/api/v1/project-categories');
     return data;
   },

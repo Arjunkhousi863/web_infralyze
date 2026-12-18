@@ -15,7 +15,7 @@ export function CircularViewPage() {
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
   const admin = signedIn && isAdmin(user?.role);
-  const query = useCircularRecord(circularId, admin, signedIn);
+  const query = useCircularRecord(circularId, admin, status !== 'loading');
   const item = query.data;
   const toast = useToast();
   const [src, setSrc] = useState('');
@@ -52,27 +52,13 @@ export function CircularViewPage() {
     }
   }
 
-  if (status === 'loading' || (signedIn && query.isLoading)) {
+  if (status === 'loading' || query.isLoading) {
     return (
       <div className="grid min-h-[50vh] place-items-center text-sm font-semibold text-muted">
         <span className="inline-flex items-center gap-2">
           <Spinner />
           Loading circular
         </span>
-      </div>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <div className="px-4 py-8">
-        <h1 className="text-xl font-extrabold text-navy">Log in to view this circular</h1>
-        <Link
-          to={`/login?next=${encodeURIComponent(`/circulars/view/${circularId}`)}`}
-          className="mt-4 inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-semibold text-white"
-        >
-          Log in
-        </Link>
       </div>
     );
   }
