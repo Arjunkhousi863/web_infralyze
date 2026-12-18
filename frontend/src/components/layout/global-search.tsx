@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
-import { isAdmin } from '@/lib/roles';
+import { isAdmin, isStaff } from '@/lib/roles';
 import { cn } from '@/lib/cn';
 import {
   bestDestination,
@@ -24,6 +24,7 @@ export function GlobalSearch({
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
   const admin = signedIn && isAdmin(user?.role);
+  const staff = signedIn && isStaff(user?.role);
   const listId = useId();
   const rootRef = useRef<HTMLFormElement>(null);
   const [query, setQuery] = useState('');
@@ -49,7 +50,7 @@ export function GlobalSearch({
     let cancelled = false;
     setLoading(true);
     const handle = window.setTimeout(() => {
-      void searchSite(q, { signedIn, admin })
+      void searchSite(q, { signedIn, admin, staff })
         .then((hits) => {
           if (cancelled) return;
           setResults(hits);
@@ -70,7 +71,7 @@ export function GlobalSearch({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, signedIn, admin]);
+  }, [query, signedIn, admin, staff]);
 
   useEffect(() => {
     if (!open) return;
@@ -91,7 +92,7 @@ export function GlobalSearch({
     event.preventDefault();
     const q = query.trim();
     if (q.length < 2) return;
-    const hits = searched === q && !loading ? results : await searchSite(q, { signedIn, admin });
+    const hits = searched === q && !loading ? results : await searchSite(q, { signedIn, admin, staff });
     const chosen = open && hits[active] && searched === q ? hits[active] : null;
     await go(chosen?.href ?? bestDestination(q, hits));
   }

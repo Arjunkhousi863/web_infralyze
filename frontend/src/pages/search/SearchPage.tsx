@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
-import { isAdmin } from '@/lib/roles';
+import { isAdmin, isStaff } from '@/lib/roles';
 import { globalKindLabel, searchSite } from '@/services/global-search';
 
 export function SearchPage() {
@@ -15,9 +15,10 @@ export function SearchPage() {
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
   const admin = signedIn && isAdmin(user?.role);
+  const staff = signedIn && isStaff(user?.role);
   const query = useQuery({
-    queryKey: ['global-search', q, signedIn, admin],
-    queryFn: () => searchSite(q, { signedIn, admin }),
+    queryKey: ['global-search', q, signedIn, admin, staff],
+    queryFn: () => searchSite(q, { signedIn, admin, staff }),
     enabled: q.trim().length >= 2 && status !== 'loading',
   });
 
@@ -26,7 +27,7 @@ export function SearchPage() {
       <PageHeader
         eyebrow="Search"
         title={q ? `Results for “${q}”` : 'Search the site'}
-        subtitle="Sections, SOR items, circulars, labs, tests, and acceptance criteria. Two characters minimum."
+        subtitle="Sections, SOR items, circulars, labs, and materials. Two characters minimum."
       />
       <Container className="py-10">
         {q.trim().length < 2 ? (

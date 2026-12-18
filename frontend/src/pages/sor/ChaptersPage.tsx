@@ -3,22 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumbs, Container, PageHeader } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
-import { InlineRichText } from '@/components/ui/rich-text';
 import { useChapters, useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { isAdmin } from '@/lib/roles';
-
-function formatAddedDate(value?: string | null): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
-}
 
 export function ChaptersPage() {
   const { slug = '' } = useParams();
@@ -46,7 +34,7 @@ export function ChaptersPage() {
     const needle = search.trim().toLowerCase();
     return (chapters.data ?? []).filter((chapter) => {
       if (!needle) return true;
-      return [chapter.chapter_number, chapter.title, chapter.description ?? '']
+      return [chapter.chapter_number, chapter.title]
         .join(' ')
         .toLowerCase()
         .includes(needle);
@@ -129,13 +117,11 @@ export function ChaptersPage() {
 
               {rows.length ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[40rem] text-left text-sm">
+                  <table className="w-full text-left text-sm">
                     <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-muted">
                       <tr>
                         <th className="whitespace-nowrap px-4 py-3">Chapter no.</th>
                         <th className="px-4 py-3">Chapter name</th>
-                        <th className="px-4 py-3">Description</th>
-                        <th className="whitespace-nowrap px-4 py-3">Date added</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -149,12 +135,6 @@ export function ChaptersPage() {
                             {chapter.chapter_number}
                           </td>
                           <td className="px-4 py-3 font-medium text-brand">{chapter.title}</td>
-                          <td className="max-w-sm px-4 py-3 text-muted">
-                            <InlineRichText value={chapter.description} />
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-muted">
-                            {formatAddedDate(chapter.created_at)}
-                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -166,7 +146,7 @@ export function ChaptersPage() {
                     title={search.trim() ? 'No chapters match' : 'No chapters yet'}
                     body={
                       search.trim()
-                        ? 'Try another chapter number, title, or description.'
+                        ? 'Try another chapter number or title.'
                         : 'Chapters will appear here once they are added.'
                     }
                   />

@@ -68,6 +68,7 @@ export const queryKeys = {
   adminConstructionOperations: ['admin', 'construction-operations'] as const,
   adminTestOn: ['admin', 'test-on'] as const,
   masterTests: ['tests'] as const,
+  standardMaterials: ['standard-materials'] as const,
   acceptanceCriteria: ['acceptance-criteria'] as const,
   chapters: (admin: boolean, categoryId: string) =>
     ['chapters', admin ? 'admin' : 'user', categoryId] as const,
@@ -77,8 +78,8 @@ export const queryKeys = {
     ['chapter-items', admin ? 'admin' : 'user', chapterId] as const,
   chapterItem: (admin: boolean, itemId: string) =>
     ['chapter-item', admin ? 'admin' : 'user', itemId] as const,
-  chapterItemTestsGrouped: (itemId: string) =>
-    ['chapter-item-tests', 'grouped', itemId] as const,
+  chapterItemTestsGrouped: (admin: boolean, itemId: string) =>
+    ['chapter-item-tests', 'grouped', admin ? 'admin' : 'user', itemId] as const,
   adminUsers: (role: string, search: string) => ['admin', 'users', role, search] as const,
   adminRolePermissions: ['admin', 'role-permissions'] as const,
   myRolePermissions: ['role-permissions', 'me'] as const,
@@ -445,6 +446,14 @@ export function useAdminTestOn() {
   });
 }
 
+export function useStandardMaterials(enabled: boolean, signedIn: boolean) {
+  return useQuery({
+    queryKey: [...queryKeys.standardMaterials, signedIn ? 'user' : 'public'],
+    queryFn: () => testsService.listStandardMaterials(signedIn),
+    enabled,
+  });
+}
+
 export function useMasterTests(enabled: boolean, admin: boolean) {
   return useQuery({
     queryKey: [...queryKeys.masterTests, admin ? 'admin' : 'user'],
@@ -485,10 +494,10 @@ export function useChapterItem(enabled: boolean, admin: boolean, itemId: string)
   });
 }
 
-export function useChapterItemTestsGrouped(enabled: boolean, itemId: string) {
+export function useChapterItemTestsGrouped(enabled: boolean, admin: boolean, itemId: string) {
   return useQuery({
-    queryKey: queryKeys.chapterItemTestsGrouped(itemId),
-    queryFn: () => chapterItemTestsService.listGrouped(itemId),
+    queryKey: queryKeys.chapterItemTestsGrouped(admin, itemId),
+    queryFn: () => chapterItemTestsService.listGrouped(itemId, admin),
     enabled: enabled && Boolean(itemId),
   });
 }

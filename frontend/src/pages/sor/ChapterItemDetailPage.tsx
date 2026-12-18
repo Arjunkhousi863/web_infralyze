@@ -3,6 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Breadcrumbs, Container } from '@/components/layout/page';
+import { SorPager } from '@/components/sor/sor-pager';
 import {
   ChapterItemTestsEditor,
   draftsFromGrouped,
@@ -18,6 +19,7 @@ import {
   useChapter,
   useChapterItem,
   useChapterItems,
+  useAcceptanceCriteria,
   useChapterItemTestsGrouped,
   useMasterTests,
   useProjectCategories,
@@ -60,9 +62,10 @@ export function ChapterItemDetailPage() {
   const chapter = useChapter(signedIn && Boolean(chapterId), admin, chapterId);
   const itemQuery = useChapterItem(signedIn && Boolean(itemId), admin, itemId);
   const items = useChapterItems(signedIn && Boolean(chapterId), admin, chapterId);
-  const testsGrouped = useChapterItemTestsGrouped(signedIn && Boolean(itemId) && admin, itemId);
+  const testsGrouped = useChapterItemTestsGrouped(signedIn && Boolean(itemId), admin, itemId);
   const masterTests = useMasterTests(admin, true);
   const lookups = useTestLookups(admin);
+  const criteria = useAcceptanceCriteria(signedIn, admin);
   const [editing, setEditing] = useState(params.get('edit') === '1' && admin);
   const [scope, setScope] = useState('');
   const [tips, setTips] = useState('');
@@ -95,6 +98,13 @@ export function ChapterItemDetailPage() {
   useEffect(() => {
     if (params.get('edit') === '1' && admin) setEditing(true);
   }, [params, admin]);
+
+  const previousItem = useMemo(() => {
+    const list = items.data ?? [];
+    const index = list.findIndex((row) => row.id === itemId);
+    if (index <= 0) return null;
+    return list[index - 1];
+  }, [items.data, itemId]);
 
   const nextItem = useMemo(() => {
     const list = items.data ?? [];
@@ -195,7 +205,7 @@ export function ChapterItemDetailPage() {
 
   if (!signedIn) {
     return (
-      <Container className="py-8">
+      <Container wide className="py-8">
         <div className="rounded-xl border border-line bg-white px-6 py-12 text-center shadow-sm">
           <h2 className="text-lg font-bold text-navy">Log in to see this item</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
@@ -221,24 +231,33 @@ export function ChapterItemDetailPage() {
   }
 
   return (
-    <Container className="py-6 sm:py-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <Container wide className="py-6 sm:py-8">
+      <div>
         <Breadcrumbs
           items={[
-            { label: 'Home', to: '/' },
             { label: categoryName, to: `/sors/${slug}` },
             { label: chapterTitle, to: `/sors/${slug}/chapters/${chapterId}` },
             { label: item?.title ?? 'Item' },
           ]}
         />
-        {nextItem ? (
-          <Link
-            to={`/sors/${slug}/chapters/${chapterId}/items/${nextItem.id}`}
-            className="shrink-0 text-sm font-semibold text-brand hover:underline"
-          >
-            {nextItem.title} {nextItem.item_number} &gt;
-          </Link>
-        ) : null}
+        <SorPager
+          previous={
+            previousItem
+              ? {
+                  to: `/sors/${slug}/chapters/${chapterId}/items/${previousItem.id}`,
+                  label: `${previousItem.item_number} ${previousItem.title}`,
+                }
+              : null
+          }
+          next={
+            nextItem
+              ? {
+                  to: `/sors/${slug}/chapters/${chapterId}/items/${nextItem.id}`,
+                  label: `${nextItem.title} ${nextItem.item_number}`,
+                }
+              : null
+          }
+        />
       </div>
 
       <QueryState
@@ -321,6 +340,10 @@ export function ChapterItemDetailPage() {
                         ? [item.construction_operation]
                         : []
                   }
+                  detailsLocked={!signedIn}
+                  loginHref={`/login?next=${encodeURIComponent(`/sors/${slug}/chapters/${chapterId}/items/${itemId}`)}`}
+                  criteria={criteria.data ?? []}
+                  admin={admin}
                 />
 
                 {item.tips_and_tricks?.trim() ? (

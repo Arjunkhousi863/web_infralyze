@@ -16,12 +16,12 @@ import { GlobalSearch } from '@/components/layout/global-search';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { BookmarkButton } from '@/components/workspace/bookmark-button';
-import { navItems, type NavMenuItem } from '@/config/site';
+import { navItems, type NavGroupItem, type NavLinkItem, type NavMenuItem } from '@/config/site';
 import { useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { cn } from '@/lib/cn';
 import { fullName, initials } from '@/lib/format';
-import { isAdmin } from '@/lib/roles';
+import { isAdmin, isStaff } from '@/lib/roles';
 
 function menuActive(pathname: string, item: NavMenuItem) {
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
@@ -29,6 +29,14 @@ function menuActive(pathname: string, item: NavMenuItem) {
 
 function testsActive(pathname: string) {
   return pathname === '/tests' || pathname.startsWith('/tests/') || pathname.startsWith('/acceptance-criteria');
+}
+
+function libraryNav(staff: boolean): Array<NavLinkItem | NavGroupItem> {
+  return navItems.map((item) =>
+    'menu' in item && item.menu && !staff
+      ? { label: 'Standard Materials', to: '/standard-materials' }
+      : item,
+  );
 }
 
 export function SiteHeader() {
@@ -49,6 +57,8 @@ export function SiteHeader() {
       comingSoon: category.coming_soon,
     })) ?? [];
   const sorActive = location.pathname === '/sors' || location.pathname.startsWith('/sors/');
+  const staff = status === 'authenticated' && isStaff(user?.role);
+  const primaryNav = libraryNav(staff);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -73,7 +83,7 @@ export function SiteHeader() {
           <Logo />
         </Link>
         <nav className="ml-2 hidden items-center gap-0.5 lg:flex" aria-label="Primary">
-          {navItems.map((item) =>
+          {primaryNav.map((item) =>
             'menu' in item && item.menu ? (
               <div key={item.label} className="relative" ref={testsMenuRef}>
                 <button
@@ -288,7 +298,7 @@ export function SiteHeader() {
             </div>
           ) : null}
           <div className="flex flex-col gap-1">
-            {navItems.map((item) =>
+            {primaryNav.map((item) =>
               'menu' in item && item.menu ? (
                 <div key={item.label} className="px-2 py-1">
                   <p className="text-xs font-bold uppercase tracking-wide text-muted">{item.label}</p>

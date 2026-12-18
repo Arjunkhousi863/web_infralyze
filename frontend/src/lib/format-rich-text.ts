@@ -12,6 +12,16 @@ function looksLikeHtml(value: string): boolean {
   return /<\/?[a-z][\s\S]*>/i.test(value);
 }
 
+/** Turn `[label|acceptance criteria name]` into an in-page table trigger. Input should already be escaped. */
+export function applyCriteriaLinks(value: string): string {
+  return value.replace(/\[([^\]|]+)\|([^\]]+)\]/g, (_match, label: string, name: string) => {
+    const text = label.trim();
+    const query = name.trim();
+    if (!text || !query) return _match;
+    return `<a href="#see-table" data-criteria-name="${query.replace(/"/g, '&quot;')}">${text}</a>`;
+  });
+}
+
 /** Turn `**text**` (and `**_text_**`) into bold markup. Input should already be escaped or plain. */
 export function applyMarkdownBold(value: string): string {
   return value.replace(/\*\*([\s\S]+?)\*\*/g, (_match, inner: string) => {
@@ -36,9 +46,9 @@ function applyBoldInHtml(html: string): string {
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType === Node.TEXT_NODE) {
         const raw = child.textContent ?? '';
-        if (!raw.includes('**')) continue;
+        if (!raw.includes('**') && !raw.includes('[') && !/see table/i.test(raw)) continue;
         const holder = parsed.createElement('span');
-        holder.innerHTML = applyMarkdownBold(escapeHtml(raw));
+        holder.innerHTML = applyCriteriaLinks(applyMarkdownBold(escapeHtml(raw)));
         child.replaceWith(...Array.from(holder.childNodes));
       } else {
         walk(child);
@@ -55,7 +65,7 @@ export function formatRichHtml(value?: string | null): string {
   const text = value?.trim() ?? '';
   if (!text) return '';
   if (looksLikeHtml(text)) return applyBoldInHtml(sanitizeHtml(text));
-  return applyMarkdownBold(escapeHtml(text)).replace(/\n/g, '<br />');
+  return applyCriteriaLinks(applyMarkdownBold(escapeHtml(text))).replace(/\n/g, '<br />');
 }
 
 /** Inline HTML snippet (no wrapping) for table cells and short labels. */
@@ -63,5 +73,5 @@ export function formatInlineRichHtml(value?: string | null): string {
   const text = value?.trim() ?? '';
   if (!text) return '';
   if (looksLikeHtml(text)) return applyBoldInHtml(sanitizeHtml(text));
-  return applyMarkdownBold(escapeHtml(text));
+  return applyCriteriaLinks(applyMarkdownBold(escapeHtml(text)));
 }

@@ -73,6 +73,18 @@ function lookupName(value: unknown, fallback = ''): string {
   return asString(asRecord(value).name) || fallback;
 }
 
+export function normalizeMaterial(value: unknown): TestMaterial {
+  const record = asRecord(value);
+  const order = Number(record.sort_order);
+  return {
+    id: asString(record.id),
+    name: asString(record.name),
+    sort_order: Number.isFinite(order) ? order : 0,
+    created_at: asString(record.created_at),
+    is_standard: record.is_standard !== false,
+  };
+}
+
 export function normalizeMasterTest(value: unknown): MasterTest {
   const record = asRecord(value);
   const materials = asStringList(record.materials || record.material_names || record.material);
@@ -145,17 +157,38 @@ async function listLookups<T>(publicPath: string, adminPath: string): Promise<T[
 
 export const testsService = {
   listTypes(): Promise<TestLookup[]> {
-    return listLookups<TestLookup>('/api/v1/test-types', '/api/v1/test-types/admin');
+    return listLookups<TestLookup>('/api/v1/user/test-types', '/api/v1/test-types/admin');
   },
-  listMaterials(): Promise<TestMaterial[]> {
-    return listLookups<TestMaterial>('/api/v1/test-materials', '/api/v1/test-materials/admin');
+  async listMaterials(): Promise<TestMaterial[]> {
+    const rows = await listLookups<unknown>(
+      '/api/v1/user/test-materials',
+      '/api/v1/test-materials/admin',
+    );
+    return rows.map(normalizeMaterial).filter((item) => item.id && item.name);
+  },
+  async listStandardMaterials(signedIn = false): Promise<TestMaterial[]> {
+    const paths = signedIn
+      ? ['/api/v1/user/test-materials/standard', '/api/v1/public/test-materials/standard']
+      : ['/api/v1/public/test-materials/standard'];
+    let lastError: unknown;
+    for (const path of paths) {
+      try {
+        const { data } = await authHttp.get<unknown>(path);
+        return unwrapList(data)
+          .map(normalizeMaterial)
+          .filter((item) => item.id && item.name);
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
   },
   listTestOn(): Promise<TestLookup[]> {
-    return listLookups<TestLookup>('/api/v1/test-on', '/api/v1/test-on/admin');
+    return listLookups<TestLookup>('/api/v1/user/test-on', '/api/v1/test-on/admin');
   },
   listOperations(): Promise<TestLookup[]> {
     return listLookups<TestLookup>(
-      '/api/v1/construction-operations',
+      '/api/v1/user/construction-operations',
       '/api/v1/construction-operations/admin',
     );
   },

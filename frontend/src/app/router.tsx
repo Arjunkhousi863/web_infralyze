@@ -40,6 +40,7 @@ import { SearchPage } from '@/pages/search/SearchPage';
 import { PlansPage } from '@/pages/billing/PlansPage';
 import { AcceptanceCriteriaPage } from '@/pages/tests/AcceptanceCriteriaPage';
 import { MasterTestsPage } from '@/pages/tests/MasterTestsPage';
+import { StandardMaterialsPage } from '@/pages/tests/StandardMaterialsPage';
 import { ChapterItemDetailPage } from '@/pages/sor/ChapterItemDetailPage';
 import { ChapterItemsPage } from '@/pages/sor/ChapterItemsPage';
 import { ChaptersPage } from '@/pages/sor/ChaptersPage';
@@ -77,6 +78,7 @@ export const router = createBrowserRouter([
       { path: 'quiz', element: <QuizPage /> },
       { path: 'search', element: <SearchPage /> },
       { path: 'tests', element: <MasterTestsPage /> },
+      { path: 'standard-materials', element: <StandardMaterialsPage /> },
       { path: 'acceptance-criteria', element: <AcceptanceCriteriaPage /> },
       { path: 'about', element: <AboutPage /> },
       { path: 'contact', element: <ContactPage /> },

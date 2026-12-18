@@ -108,7 +108,6 @@ export function CircularsPage() {
   const [issuedBy, setIssuedBy] = useState('');
   const [description, setDescription] = useState('');
   const [file, setFile] = useState<File | null>(null);
-  const [notifyPush, setNotifyPush] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingVersion, setEditingVersion] = useState(1);
   const [currentFileName, setCurrentFileName] = useState('');
@@ -149,7 +148,6 @@ export function CircularsPage() {
     setIssuedBy(issuers[0]?.name ?? '');
     setDescription('');
     setFile(null);
-    setNotifyPush(false);
     setEditingId(null);
     setEditingVersion(1);
     setCurrentFileName('');
@@ -169,7 +167,6 @@ export function CircularsPage() {
         category: category.trim() || 'General',
         circular_date: circularDate || undefined,
         description: htmlToCriteriaText(description),
-        notify_push: notifyPush,
         data_version: editingId ? Math.max(editingVersion, 1) : 1,
         file,
       };
@@ -281,7 +278,6 @@ export function CircularsPage() {
       setCircularDate(fresh.circular_date?.slice(0, 10) || today());
       setIssuedBy(fresh.issued_by);
       setDescription(fresh.description_html);
-      setNotifyPush(fresh.notify_push);
       setFile(null);
       setCurrentFileName(fresh.file_name);
       if (fileRef.current) fileRef.current.value = '';
@@ -470,22 +466,6 @@ export function CircularsPage() {
               ) : null}
             </label>
             <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                role="switch"
-                aria-checked={notifyPush}
-                className="inline-flex items-center gap-2 text-xs font-semibold text-ink"
-                onClick={() => setNotifyPush((value) => !value)}
-              >
-                <span
-                  className={`relative h-5 w-9 rounded-full transition ${notifyPush ? 'bg-brand' : 'bg-slate-300'}`}
-                >
-                  <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${notifyPush ? 'left-4' : 'left-0.5'}`}
-                  />
-                </span>
-                Send push notification
-              </button>
               {editingId ? (
                 <button
                   type="button"
@@ -756,7 +736,9 @@ export function CircularsPage() {
               ) : (
                 <p className="mt-3 text-sm leading-6 text-ink">{viewing.description || 'No description.'}</p>
               )}
-              <p className="mt-3 text-xs text-muted">Uploaded by {viewing.uploader_name}</p>
+              {admin ? (
+                <p className="mt-3 text-xs text-muted">Uploaded by {viewing.uploader_name}</p>
+              ) : null}
             </div>
             <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
               <button

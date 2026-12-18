@@ -3,6 +3,7 @@ import { Copy, Eye, Filter, FlaskConical, GripVertical, Pencil, Search, Trash2 }
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Breadcrumbs, Container } from '@/components/layout/page';
+import { SorPager } from '@/components/sor/sor-pager';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { InlineRichText } from '@/components/ui/rich-text';
 import { Spinner } from '@/components/ui/spinner';
@@ -120,6 +121,13 @@ export function ChapterItemsPage() {
         .includes(needle);
     });
   }, [ordered, search]);
+
+  const previousChapter = useMemo(() => {
+    const list = chapters.data ?? [];
+    const index = list.findIndex((item) => item.id === chapterId);
+    if (index <= 0) return null;
+    return list[index - 1];
+  }, [chapters.data, chapterId]);
 
   const nextChapter = useMemo(() => {
     const list = chapters.data ?? [];
@@ -269,7 +277,7 @@ export function ChapterItemsPage() {
 
   if (!signedIn) {
     return (
-      <Container className="py-8">
+      <Container wide className="py-8">
         <h1 className="text-2xl font-extrabold tracking-tight text-navy">Chapter items</h1>
         <p className="mt-1 text-sm text-muted">SOR items for the selected chapter.</p>
         <div className="mt-6 rounded-xl border border-line bg-white px-6 py-12 text-center shadow-sm">
@@ -297,23 +305,32 @@ export function ChapterItemsPage() {
   }
 
   return (
-    <Container className="py-6 sm:py-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <Container wide className="py-6 sm:py-8">
+      <div>
         <Breadcrumbs
           items={[
-            { label: 'Home', to: '/' },
             { label: categoryName, to: `/sors/${slug}` },
             { label: title },
           ]}
         />
-        {nextChapter ? (
-          <Link
-            to={`/sors/${slug}/chapters/${nextChapter.id}`}
-            className="shrink-0 text-sm font-semibold text-brand hover:underline"
-          >
-            {nextChapter.title} {nextChapter.chapter_number} &gt;
-          </Link>
-        ) : null}
+        <SorPager
+          previous={
+            previousChapter
+              ? {
+                  to: `/sors/${slug}/chapters/${previousChapter.id}`,
+                  label: `${previousChapter.chapter_number} ${previousChapter.title}`,
+                }
+              : null
+          }
+          next={
+            nextChapter
+              ? {
+                  to: `/sors/${slug}/chapters/${nextChapter.id}`,
+                  label: `${nextChapter.title} ${nextChapter.chapter_number}`,
+                }
+              : null
+          }
+        />
       </div>
 
       <QueryState
@@ -554,10 +571,10 @@ export function ChapterItemsPage() {
                               <td className="whitespace-nowrap px-3 py-3 font-semibold text-ink">
                                 {item.item_number}
                               </td>
-                              <td className="max-w-xs px-3 py-3 font-semibold text-brand">
+                              <td className="min-w-48 px-3 py-3 font-semibold text-brand">
                                 {item.title}
                               </td>
-                              <td className="max-w-md px-3 py-3 text-muted">
+                              <td className="min-w-72 px-3 py-3 text-muted">
                                 <InlineRichText value={item.description} />
                               </td>
                               <td className="whitespace-nowrap px-3 py-3">

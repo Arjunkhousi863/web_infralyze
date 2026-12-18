@@ -123,7 +123,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
     const needle = search.trim().toLowerCase();
     return (chapters.data ?? []).filter((chapter) => {
       if (!needle) return true;
-      return [chapter.chapter_number, chapter.title, chapter.description ?? '', chapter.added_by_name ?? '']
+      return [chapter.chapter_number, chapter.title, chapter.added_by_name ?? '']
         .join(' ')
         .toLowerCase()
         .includes(needle);
@@ -317,7 +317,6 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
                   <tr>
                     <th className="px-3 py-2">Number</th>
                     <th className="px-3 py-2">Title</th>
-                    <th className="px-3 py-2">Description</th>
                     <th className="px-3 py-2">Order</th>
                     <th className="px-3 py-2">Added by</th>
                     <th className="px-3 py-2">Action</th>
@@ -334,9 +333,6 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
                         >
                           {chapter.title}
                         </Link>
-                      </td>
-                      <td className="max-w-xs px-3 py-3 text-muted">
-                        {chapter.description || '—'}
                       </td>
                       <td className="px-3 py-3">{chapter.sort_order}</td>
                       <td className="px-3 py-3">{chapter.added_by_name || '—'}</td>

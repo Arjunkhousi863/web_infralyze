@@ -1,6 +1,8 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Logo } from '@/components/brand/logo';
 import { Container } from '@/components/layout/page';
+import { useAuth } from '@/hooks/use-auth';
+import { isStaff } from '@/lib/roles';
 
 const columns = [
   {
@@ -29,6 +31,11 @@ const columns = [
 
 export function SiteFooter() {
   const path = useLocation().pathname;
+  const { user, status } = useAuth();
+  const staff = status === 'authenticated' && isStaff(user?.role);
+  const libraryLinks = columns[0].links.map((link) =>
+    link.to === '/tests' && !staff ? { label: 'Standard Materials', to: '/standard-materials' } : link,
+  );
   const wide =
     path === '/' ||
     path === '/about' ||
@@ -37,7 +44,8 @@ export function SiteFooter() {
     path === '/terms' ||
     path === '/labs' ||
     path.startsWith('/labs/') ||
-    path === '/quiz';
+    path === '/quiz' ||
+    (path.startsWith('/sors/') && path.includes('/chapters/'));
   return (
     <footer className="bg-navy text-white">
       <Container
@@ -56,7 +64,7 @@ export function SiteFooter() {
             <div key={column.title} className="min-w-[7.5rem]">
               <h2 className="text-sm font-bold">{column.title}</h2>
               <ul className="mt-3 space-y-1.5 text-sm text-blue-100/80">
-                {column.links.map((link) => (
+                {(column.title === 'Library' ? libraryLinks : column.links).map((link) => (
                   <li key={link.to}>
                     <Link to={link.to} className="hover:text-white">
                       {link.label}

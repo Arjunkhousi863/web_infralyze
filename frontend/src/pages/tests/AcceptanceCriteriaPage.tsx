@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { criteriaPlainText, htmlToCriteriaText } from '@/lib/criteria-document';
 import { lockBodyScroll } from '@/lib/lock-body-scroll';
 import { getErrorMessage } from '@/lib/errors';
-import { isAdmin } from '@/lib/roles';
+import { isAdmin, isStaff } from '@/lib/roles';
 import { testsService } from '@/services/tests.service';
 import type { AcceptanceCriterion } from '@/types/content';
 
@@ -178,35 +178,8 @@ export function AcceptanceCriteriaPage() {
     );
   }
 
-  if (!signedIn) {
-    return (
-      <div className="px-4 py-8 sm:px-5">
-        <h1 className="text-2xl font-extrabold tracking-tight text-navy">Acceptance Criteria</h1>
-        <p className="mt-1 text-sm text-muted">
-          A shared library of acceptance criteria, posted by everyone in your organization.
-        </p>
-        <div className="mt-6 rounded-xl border border-line bg-white px-6 py-12 text-center shadow-sm">
-          <h2 className="text-lg font-bold text-navy">Log in to see acceptance criteria</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
-            Sign in first to view the acceptance criteria.
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/login?next=%2Facceptance-criteria"
-              className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/register"
-              className="inline-flex h-9 items-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50"
-            >
-              Create an account
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+  if (!signedIn || !isStaff(user?.role)) {
+    return <Navigate to="/standard-materials" replace />;
   }
 
   return (
@@ -299,8 +272,8 @@ export function AcceptanceCriteriaPage() {
                 <tr>
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Acceptance criteria</th>
-                  <th className="px-4 py-3">Posted by</th>
-                  <th className="px-4 py-3">Date added</th>
+                  {admin ? <th className="px-4 py-3">Posted by</th> : null}
+                  {admin ? <th className="px-4 py-3">Date added</th> : null}
                   {admin ? <th className="px-4 py-3 text-right">Action</th> : null}
                 </tr>
               </thead>
@@ -316,8 +289,12 @@ export function AcceptanceCriteriaPage() {
                       <td className="max-w-xl px-4 py-3 text-slate-600">
                         <span className="line-clamp-2">{item.criteria || '—'}</span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">{item.posted_by}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{formatListDate(item.created_at)}</td>
+                      {admin ? (
+                        <td className="whitespace-nowrap px-4 py-3">{item.posted_by}</td>
+                      ) : null}
+                      {admin ? (
+                        <td className="whitespace-nowrap px-4 py-3">{formatListDate(item.created_at)}</td>
+                      ) : null}
                       {admin ? (
                         <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
                           <div className="flex items-center justify-end gap-2">
@@ -347,7 +324,7 @@ export function AcceptanceCriteriaPage() {
                 ) : (
                   <tr>
                     <td
-                      colSpan={admin ? 5 : 4}
+                      colSpan={admin ? 5 : 2}
                       className="px-4 py-10 text-center text-sm text-muted"
                     >
                       {search
@@ -401,10 +378,12 @@ export function AcceptanceCriteriaPage() {
                 <p className="text-muted">{viewing.criteria || 'No acceptance criteria text.'}</p>
               )}
             </div>
-            <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
-              <span>Posted by {viewing.posted_by}</span>
-              <span>{formatListDate(viewing.created_at)}</span>
-            </div>
+            {admin ? (
+              <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
+                <span>Posted by {viewing.posted_by}</span>
+                <span>{formatListDate(viewing.created_at)}</span>
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}

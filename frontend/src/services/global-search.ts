@@ -5,13 +5,20 @@ import { library } from '@/services/library-store';
 import { projectCategoriesService } from '@/services/project-categories.service';
 import { testsService } from '@/services/tests.service';
 import { labSearchBlob } from '@/lib/lab';
-import type { Lab, MasterTest, AcceptanceCriterion, ProjectCategory } from '@/types/content';
+import type {
+  Lab,
+  MasterTest,
+  AcceptanceCriterion,
+  ProjectCategory,
+  TestMaterial,
+} from '@/types/content';
 
 export type GlobalSearchKind =
   | 'section'
   | 'page'
   | 'lab'
   | 'test'
+  | 'material'
   | 'criteria'
   | 'circular'
   | 'sor_item'
@@ -31,6 +38,7 @@ export type GlobalSearchHit = {
 type SearchOptions = {
   signedIn: boolean;
   admin: boolean;
+  staff: boolean;
 };
 
 type SiteIndex = {
@@ -38,6 +46,7 @@ type SiteIndex = {
   categories: ProjectCategory[];
   tests: MasterTest[];
   criteria: AcceptanceCriterion[];
+  materials: TestMaterial[];
 };
 
 const sections: Array<{
@@ -47,6 +56,8 @@ const sections: Array<{
   kind: 'section' | 'page';
   subtitle: string;
   signedInOnly?: boolean;
+  staffOnly?: boolean;
+  userOnly?: boolean;
 }> = [
   { title: 'Home', href: '/', aliases: ['home'], kind: 'page', subtitle: 'Start page' },
   {
@@ -69,6 +80,7 @@ const sections: Array<{
     aliases: ['test', 'tests', 'master test', 'master tests'],
     kind: 'section',
     subtitle: 'Test types and materials',
+    staffOnly: true,
   },
   {
     title: 'Acceptance Criteria',
@@ -76,6 +88,15 @@ const sections: Array<{
     aliases: ['acceptance', 'acceptance criteria', 'acceptance criterion', 'criteria'],
     kind: 'section',
     subtitle: 'Acceptance criteria across tests',
+    staffOnly: true,
+  },
+  {
+    title: 'Standard Materials',
+    href: '/standard-materials',
+    aliases: ['standard material', 'standard materials', 'material', 'materials'],
+    kind: 'section',
+    subtitle: 'Standard test materials',
+    userOnly: true,
   },
   {
     title: 'Labs',
@@ -163,20 +184,22 @@ function scoreText(query: string, title: string, extra: string): number {
 }
 
 async function loadIndex(options: SearchOptions): Promise<SiteIndex> {
-  const key = `${options.signedIn ? 'in' : 'out'}:${options.admin ? 'admin' : 'user'}`;
+  const key = `${options.signedIn ? 'in' : 'out'}:${options.admin ? 'admin' : options.staff ? 'staff' : 'user'}`;
   if (cache && cache.key === key && Date.now() - cache.at < 30_000) return cache.promise;
 
   const promise = (async () => {
-    const [labs, categories, tests, criteria] = await Promise.all([
+    const [labs, categories, tests, criteria, materials] = await Promise.all([
       settled(labsService.listPublic(), []),
       settled(projectCategoriesService.listPublic(), []),
-      options.signedIn ? settled(testsService.listTests(options.admin), []) : Promise.resolve([]),
-      options.signedIn ? settled(testsService.listCriteria(options.admin), []) : Promise.resolve([]),
+      options.staff ? settled(testsService.listTests(options.admin), []) : Promise.resolve([]),
+      options.staff ? settled(testsService.listCriteria(options.admin), []) : Promise.resolve([]),
+      settled(testsService.listStandardMaterials(options.signedIn), []),
     ]);
     return {
       labs: Array.isArray(labs) ? labs : [],
       categories: Array.isArray(categories) ? categories : [],
       tests: Array.isArray(tests) ? tests : [],
+      materials: Array.isArray(materials) ? materials : [],
       criteria: Array.isArray(criteria) ? criteria : [],
     };
   })();
@@ -208,6 +231,7 @@ export function globalKindLabel(kind: GlobalSearchKind): string {
   if (kind === 'page') return 'Page';
   if (kind === 'lab') return 'Lab';
   if (kind === 'test') return 'Master test';
+  if (kind === 'material') return 'Standard material';
   if (kind === 'criteria') return 'Acceptance criteria';
   if (kind === 'circular') return 'Circular';
   if (kind === 'sor_item') return 'SOR item';
@@ -225,6 +249,8 @@ export async function searchSite(query: string, options: SearchOptions): Promise
 
   for (const section of sections) {
     if (section.signedInOnly && !options.signedIn) continue;
+    if (section.staffOnly && !options.staff) continue;
+    if (section.userOnly && options.staff) continue;
     const exact = section.aliases.includes(q) || normalize(section.title) === q;
     const prefix = q.length >= 3 && section.aliases.some((alias) => alias.startsWith(q));
     const contained = section.aliases.some((alias) => alias.includes(q)) || normalize(section.title).includes(q);
@@ -262,6 +288,20 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       title: lab.name,
       subtitle: [lab.lab_type, lab.address].filter(Boolean).join(' · ') || 'Testing lab',
       href: `/labs/${lab.id}`,
+      score,
+    });
+  }
+
+  for (const material of index.materials) {
+    if (!material.is_standard) continue;
+    const score = scoreText(q, material.name, 'standard material');
+    if (!score) continue;
+    hits.push({
+      id: material.id,
+      kind: 'material',
+      title: material.name,
+      subtitle: 'Standard material',
+      href: `/standard-materials?q=${encodeURIComponent(material.name)}`,
       score,
     });
   }
