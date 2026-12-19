@@ -79,9 +79,12 @@ export function SiteFooter() {
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail size={16} className="shrink-0 text-blue-200" aria-hidden="true" />
-                <Link to="/contact" className="transition-colors hover:text-white">
-                  Send us a message
-                </Link>
+                <a
+                  href="mailto:team.infralyze@gmail.com"
+                  className="break-all transition-colors hover:text-white"
+                >
+                  team.infralyze@gmail.com
+                </a>
               </li>
             </ul>
           </div>
@@ -89,16 +92,8 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-white/10">
-        <div className="flex w-full flex-col items-center justify-between gap-2 px-6 pb-20 pt-4 text-xs text-blue-100/70 sm:flex-row sm:px-10 sm:py-4 sm:pr-24 md:px-14 md:pr-24 lg:px-16 lg:pr-24">
+        <div className="flex w-full justify-center px-6 pb-20 pt-4 text-center text-xs text-blue-100/70 sm:px-24 sm:py-4">
           <p>Copyrights © {new Date().getFullYear()}. Infralyze, All rights reserved</p>
-          <div className="flex gap-4">
-            <Link to="/privacy" className="hover:text-white">
-              Privacy
-            </Link>
-            <Link to="/terms" className="hover:text-white">
-              Terms
-            </Link>
-          </div>
         </div>
       </div>
     </footer>

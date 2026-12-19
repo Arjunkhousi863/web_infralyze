@@ -40,13 +40,11 @@ export const authService = {
     return data.url;
   },
   async googleCallback(body: {
-    code?: string;
-    access_token?: string;
+    access_token: string;
     refresh_token?: string;
   }): Promise<AuthSession> {
     const { data } = await authHttp.post<AuthSession>('/api/v1/auth/google/callback', {
-      code: body.code ?? '',
-      access_token: body.access_token ?? '',
+      access_token: body.access_token,
       refresh_token: body.refresh_token ?? '',
     });
     return data;

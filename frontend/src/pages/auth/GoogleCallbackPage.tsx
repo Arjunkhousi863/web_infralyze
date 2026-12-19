@@ -20,20 +20,24 @@ export function GoogleCallbackPage() {
     started.current = true;
     const params = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-    const providerError = params.get('error_description') || params.get('error');
+    const providerError =
+      hash.get('error_description') ||
+      hash.get('error') ||
+      params.get('error_description') ||
+      params.get('error');
     if (providerError) {
       setError(providerError);
       return;
     }
-    const code = params.get('code') || undefined;
     const accessToken = hash.get('access_token') || undefined;
     const refreshToken = hash.get('refresh_token') || undefined;
-    if (!code && !accessToken) {
-      setError('The sign-in redirect did not include a code.');
+    if (!accessToken) {
+      setError('The sign-in redirect did not include an access token.');
       return;
     }
+    window.history.replaceState(null, '', window.location.pathname);
     void authService
-      .googleCallback({ code, access_token: accessToken, refresh_token: refreshToken })
+      .googleCallback({ access_token: accessToken, refresh_token: refreshToken })
       .then((session) => {
         completeSession(session);
         if (!session.access_token) {
