@@ -29,6 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { PageViewTracker } from '@/components/analytics/page-view-tracker';
 import { Logo } from '@/components/brand/logo';
+import { SiteFooter } from '@/components/layout/site-footer';
 import { Button } from '@/components/ui/button';
 import { BookmarkButton } from '@/components/workspace/bookmark-button';
 import { useCopyOnDoubleClick } from '@/components/workspace/copy-on-dblclick';
@@ -260,10 +261,10 @@ export function AdminLayout() {
           </div>
         </aside>
 
-        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <div
             ref={contentRef}
-            className="px-4 py-6 sm:px-8 sm:py-8 [&_td]:cursor-copy [&_[data-copyable]]:cursor-copy"
+            className="flex-1 px-4 py-6 sm:px-8 sm:py-8 [&_td]:cursor-copy [&_[data-copyable]]:cursor-copy"
           >
             <p className="mb-4 text-xs text-muted">
               Tip: double-click any table cell or field value to copy it. Use Bookmark to pin this
@@ -271,6 +272,7 @@ export function AdminLayout() {
             </p>
             <Outlet />
           </div>
+          <SiteFooter />
         </main>
       </div>
     </div>
