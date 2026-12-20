@@ -81,7 +81,14 @@ export function RegisterPage() {
       footer={
         <>
           Already registered?{' '}
-          <Link to="/login" className="font-bold text-brand">
+          <Link
+            to={
+              params.get('next')
+                ? `/login?next=${encodeURIComponent(params.get('next') ?? '')}`
+                : '/login'
+            }
+            className="font-bold text-brand"
+          >
             Log in
           </Link>
         </>

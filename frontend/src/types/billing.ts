@@ -40,6 +40,11 @@ export type BillingPlanUpdate = {
   is_active?: boolean | null;
 };
 
+export type BillingPlanDeleteResponse = {
+  message: string;
+  id: string;
+};
+
 export type CreateOrderRequest = {
   plan_id: string;
 };

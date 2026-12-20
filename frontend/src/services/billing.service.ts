@@ -2,6 +2,7 @@ import { authHttp } from '@/lib/http';
 import type {
   BillingPlan,
   BillingPlanCreate,
+  BillingPlanDeleteResponse,
   BillingPlanUpdate,
   CreateOrderRequest,
   CreateOrderResponse,
@@ -29,6 +30,13 @@ export const billingService = {
     const { data } = await authHttp.patch<BillingPlan>(
       `/api/v1/billing/admin/plans/${planId}`,
       input,
+    );
+    return data;
+  },
+
+  async adminDeletePlan(planId: string): Promise<BillingPlanDeleteResponse> {
+    const { data } = await authHttp.delete<BillingPlanDeleteResponse>(
+      `/api/v1/billing/admin/plans/${planId}`,
     );
     return data;
   },

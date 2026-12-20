@@ -2,11 +2,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, FileText, Filter, Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
 import { useCircularLookups } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { htmlToCriteriaText, criteriaPlainText } from '@/lib/criteria-document';
@@ -45,6 +47,7 @@ export function CircularsPage() {
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
   const admin = signedIn && isAdmin(user?.role);
+  const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
   const toast = useToast();
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -229,6 +232,7 @@ export function CircularsPage() {
   }, [records, search, categoryFilter, issuerFilter, newestFirst]);
 
   async function openCircular(item: CircularRecord) {
+    if (!requireLogin(`/circulars?id=${encodeURIComponent(item.id)}`)) return;
     setViewing(item);
     setViewLoading(true);
     try {
@@ -246,14 +250,18 @@ export function CircularsPage() {
       openedId.current = null;
       return;
     }
-    if (!records.length || openedId.current === openId) return;
+    if (status === 'loading' || !records.length || openedId.current === openId) return;
     const item = records.find((row) => row.id === openId);
     if (!item) return;
     openedId.current = openId;
+    if (!signedIn) {
+      requireLogin(`/circulars?id=${encodeURIComponent(openId)}`);
+      return;
+    }
     void openCircular(item);
     // Open a circular once when the page is reached with ?id=.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openId, records]);
+  }, [openId, records, signedIn, status]);
 
   useEffect(() => {
     if (!viewing) return;
@@ -288,6 +296,7 @@ export function CircularsPage() {
   }
 
   async function download(item: CircularRecord) {
+    if (!requireLogin(`/circulars?id=${encodeURIComponent(item.id)}`)) return;
     try {
       const fresh = item.download_url || item.file_url ? item : await circularsService.get(item.id, admin);
       await downloadCircular(fresh);
@@ -297,6 +306,7 @@ export function CircularsPage() {
   }
 
   function viewPdf(item: CircularRecord) {
+    if (!requireLogin(`/circulars/view/${item.id}`)) return;
     window.open(`/circulars/view/${item.id}`, '_blank', 'noopener,noreferrer');
   }
 
@@ -731,6 +741,7 @@ export function CircularsPage() {
           </div>
         </div>
       ) : null}
+      <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
     </div>
   );
 }

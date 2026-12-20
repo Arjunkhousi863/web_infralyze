@@ -15,12 +15,14 @@ export function LabFilters({
   onSearchChange,
   onLabTypeChange,
   directory = false,
+  searchPlaceholder = 'Search by name, address, contact...',
 }: {
   search: string;
   labType: 'all' | LabType;
   onSearchChange: (value: string) => void;
   onLabTypeChange: (value: 'all' | LabType) => void;
   directory?: boolean;
+  searchPlaceholder?: string;
 }) {
   const [draft, setDraft] = useState(search);
   const [open, setOpen] = useState(false);
@@ -51,7 +53,7 @@ export function LabFilters({
             type="search"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Search by name, address, contact..."
+            placeholder={searchPlaceholder}
             aria-label="Search labs"
             className="h-10 w-full rounded-md border border-line bg-white py-2 pl-9 pr-9 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 [&::-webkit-search-cancel-button]:hidden"
           />

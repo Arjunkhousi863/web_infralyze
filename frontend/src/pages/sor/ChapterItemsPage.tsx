@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Copy, Eye, Filter, FlaskConical, GripVertical, Pencil, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { Breadcrumbs, Container } from '@/components/layout/page';
 import { SorPager } from '@/components/sor/sor-pager';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
@@ -14,6 +15,7 @@ import {
   useProjectCategories,
 } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
@@ -73,6 +75,7 @@ export function ChapterItemsPage() {
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
   const admin = signedIn && isAdmin(user?.role);
+  const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
   const toast = useToast();
   const client = useQueryClient();
   const categories = useProjectCategories();
@@ -98,7 +101,9 @@ export function ChapterItemsPage() {
   }, [items.data]);
 
   function openItem(item: ChapterItem) {
-    navigate(`/sors/${slug}/chapters/${chapterId}/items/${item.id}`);
+    const href = `/sors/${slug}/chapters/${chapterId}/items/${item.id}`;
+    if (!requireLogin(href)) return;
+    navigate(href);
   }
 
   const rows = useMemo(() => {
@@ -576,11 +581,11 @@ export function ChapterItemsPage() {
                                         aria-label={`Manage tests for ${item.item_number}`}
                                         title="Manage quality control tests"
                                         className="grid h-8 w-8 place-items-center rounded-lg text-emerald-700 hover:bg-emerald-50"
-                                        onClick={() =>
-                                          navigate(
-                                            `/sors/${slug}/chapters/${chapterId}/items/${item.id}?edit=1`,
-                                          )
-                                        }
+                                        onClick={() => {
+                                          const href = `/sors/${slug}/chapters/${chapterId}/items/${item.id}?edit=1`;
+                                          if (!requireLogin(href)) return;
+                                          navigate(href);
+                                        }}
                                       >
                                         <FlaskConical size={15} />
                                       </button>
@@ -641,6 +646,7 @@ export function ChapterItemsPage() {
           </>
         ) : null}
       </QueryState>
+      <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
     </Container>
   );
 }

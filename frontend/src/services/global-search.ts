@@ -286,8 +286,10 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       id: lab.id,
       kind: 'lab',
       title: lab.name,
-      subtitle: [lab.lab_type, lab.address].filter(Boolean).join(' · ') || 'Testing lab',
-      href: `/labs/${lab.id}`,
+      subtitle: options.signedIn
+        ? [lab.lab_type, lab.address].filter(Boolean).join(' · ') || 'Testing lab'
+        : lab.lab_type || 'Testing lab',
+      href: options.signedIn ? `/labs/${lab.id}` : '/labs',
       score,
     });
   }

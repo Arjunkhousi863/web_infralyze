@@ -59,7 +59,14 @@ export function LoginPage() {
       footer={
         <>
           New here?{' '}
-          <Link to="/register" className="font-bold text-brand">
+          <Link
+            to={
+              params.get('next')
+                ? `/register?next=${encodeURIComponent(params.get('next') ?? '')}`
+                : '/register'
+            }
+            className="font-bold text-brand"
+          >
             Create an account
           </Link>
         </>

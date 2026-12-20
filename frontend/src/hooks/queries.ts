@@ -186,11 +186,11 @@ export function useLabs() {
   });
 }
 
-export function useLab(labId: string) {
+export function useLab(labId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.lab(labId),
     queryFn: () => labsService.getPublic(labId),
-    enabled: Boolean(labId),
+    enabled: enabled && Boolean(labId),
   });
 }
 

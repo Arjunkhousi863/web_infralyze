@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
+import { useLoginRequired } from '@/hooks/use-login-required';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import {
@@ -35,6 +36,7 @@ export function QuizPlayer({
   totalAvailable: number;
 }) {
   const { user } = useAuth();
+  const { loginOpen, loginNext, closeLogin, openLogin } = useLoginRequired();
   const [phase, setPhase] = useState<Phase>('ready');
   const [session, setSession] = useState<QuizSession | null>(null);
   const [index, setIndex] = useState(0);
@@ -197,19 +199,15 @@ export function QuizPlayer({
           {result.message || `You scored ${result.score} out of ${result.total}`}
         </p>
 
-        {result.login_required_for_answers && !user ? (
+        {!user ? (
           <div className="mt-5 rounded-2xl border border-line bg-slate-50 p-4 text-sm leading-6 text-muted">
-            Sign in to see the answer key for this attempt.
+            Your score is shown. Correct and wrong answers stay hidden until you login.
             <div className="mt-3">
-              <Link
-                to={`/login?next=${encodeURIComponent('/quiz')}`}
-                className="font-semibold text-brand hover:underline"
-              >
-                Sign in to view answers
-              </Link>
+              <Button onClick={() => openLogin('/quiz')}>Login to see correct answers</Button>
             </div>
           </div>
         ) : null}
+        <LoginRequiredDialog open={loginOpen} next={loginNext || '/quiz'} onClose={closeLogin} />
 
         {user && !answerKey ? (
           <Button className="mt-5" variant="secondary" loading={busy} onClick={() => void loadAnswerKey()}>

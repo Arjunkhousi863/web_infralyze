@@ -1,9 +1,11 @@
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { useCircularRecord } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
@@ -15,12 +17,18 @@ export function CircularViewPage() {
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
   const admin = signedIn && isAdmin(user?.role);
-  const query = useCircularRecord(circularId, admin, status !== 'loading');
+  const { loginOpen, loginNext, closeLogin, openLogin, requireLogin } = useLoginRequired();
+  const query = useCircularRecord(circularId, admin, signedIn);
   const item = query.data;
   const toast = useToast();
   const [src, setSrc] = useState('');
   const [fileError, setFileError] = useState('');
+  const viewHref = `/circulars/view/${circularId}`;
   usePageTitle(item?.title ?? 'Circular');
+
+  useEffect(() => {
+    if (status === 'anonymous') openLogin(viewHref);
+  }, [status, viewHref, openLogin]);
 
   useEffect(() => {
     if (!item) return;
@@ -45,6 +53,7 @@ export function CircularViewPage() {
 
   async function download() {
     if (!item) return;
+    if (!requireLogin(viewHref)) return;
     try {
       await downloadCircular(item);
     } catch (error) {
@@ -52,7 +61,40 @@ export function CircularViewPage() {
     }
   }
 
-  if (status === 'loading' || query.isLoading) {
+  if (status === 'loading') {
+    return (
+      <div className="grid min-h-[50vh] place-items-center text-sm font-semibold text-muted">
+        <span className="inline-flex items-center gap-2">
+          <Spinner />
+          Loading circular
+        </span>
+      </div>
+    );
+  }
+
+  if (!signedIn) {
+    return (
+      <div className="px-4 py-8">
+        <h1 className="text-xl font-extrabold text-navy">You are not allowed to access</h1>
+        <p className="mt-2 text-sm text-muted">
+          Login first. After you log in, this circular is accessible and downloadable.
+        </p>
+        <button
+          type="button"
+          className="mt-4 text-sm font-semibold text-brand hover:underline"
+          onClick={() => openLogin(viewHref)}
+        >
+          Login to view this circular
+        </button>
+        <Link to="/circulars" className="mt-4 ml-4 inline-block text-sm font-semibold text-brand">
+          Back to circulars
+        </Link>
+        <LoginRequiredDialog open={loginOpen} next={loginNext || viewHref} onClose={closeLogin} />
+      </div>
+    );
+  }
+
+  if (query.isLoading) {
     return (
       <div className="grid min-h-[50vh] place-items-center text-sm font-semibold text-muted">
         <span className="inline-flex items-center gap-2">

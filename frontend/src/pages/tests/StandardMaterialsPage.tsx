@@ -1,10 +1,13 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useStandardMaterials } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { cn } from '@/lib/cn';
 
 function sortedMaterials<T extends { sort_order?: number; name: string }>(items: T[]): T[] {
   return [...items].sort(
@@ -17,12 +20,15 @@ export function StandardMaterialsPage() {
   const [params] = useSearchParams();
   const qParam = params.get('q') ?? '';
   const [search, setSearch] = useState(qParam);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
     setSearch(qParam);
   }, [qParam]);
   const { status } = useAuth();
-  const query = useStandardMaterials(status !== 'loading', status === 'authenticated');
+  const signedIn = status === 'authenticated';
+  const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
+  const query = useStandardMaterials(status !== 'loading', signedIn);
 
   const materials = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -30,6 +36,11 @@ export function StandardMaterialsPage() {
       (item) => !needle || item.name.toLowerCase().includes(needle),
     );
   }, [query.data, search]);
+
+  function openMaterial(id: string, name: string) {
+    if (!requireLogin(`/standard-materials?q=${encodeURIComponent(name)}`)) return;
+    setSelectedId(id);
+  }
 
   return (
     <div className="px-4 py-6 sm:px-5">
@@ -68,12 +79,18 @@ export function StandardMaterialsPage() {
           {materials.length ? (
             <ol className="overflow-hidden rounded-xl border border-line bg-white shadow-sm">
               {materials.map((item, index) => (
-                <li
-                  key={item.id}
-                  className="flex items-center gap-3 border-t border-line px-4 py-3 first:border-t-0"
-                >
-                  <span className="w-8 shrink-0 text-sm font-semibold text-muted">{index + 1}</span>
-                  <span className="text-sm font-semibold text-navy">{item.name}</span>
+                <li key={item.id} className="border-t border-line first:border-t-0">
+                  <button
+                    type="button"
+                    className={cn(
+                      'flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50',
+                      selectedId === item.id && 'bg-blue-50',
+                    )}
+                    onClick={() => openMaterial(item.id, item.name)}
+                  >
+                    <span className="w-8 shrink-0 text-sm font-semibold text-muted">{index + 1}</span>
+                    <span className="text-sm font-semibold text-navy">{item.name}</span>
+                  </button>
                 </li>
               ))}
             </ol>
@@ -89,6 +106,7 @@ export function StandardMaterialsPage() {
           )}
         </QueryState>
       </div>
+      <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
     </div>
   );
 }

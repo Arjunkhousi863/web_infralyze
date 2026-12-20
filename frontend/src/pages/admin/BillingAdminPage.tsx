@@ -184,6 +184,16 @@ export function BillingAdminPage() {
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
 
+  const remove = useMutation({
+    mutationFn: (planId: string) => billingService.adminDeletePlan(planId),
+    onSuccess: async (result, planId) => {
+      if (editingId === planId) resetForm();
+      await refresh();
+      toast(result.message || 'Plan deleted');
+    },
+    onError: (error) => toast(getErrorMessage(error), 'error'),
+  });
+
   async function buyPlan(plan: BillingPlan) {
     setPayingPlanId(plan.id);
     try {
@@ -455,6 +465,19 @@ export function BillingAdminPage() {
                             onClick={() => toggleActive.mutate(plan)}
                           >
                             {plan.is_active ? 'Deactivate' : 'Activate'}
+                          </button>
+                          <button
+                            type="button"
+                            className="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
+                            disabled={remove.isPending}
+                            onClick={() => {
+                              const confirmed = window.confirm(
+                                `Delete plan "${plan.name}"? Plans with payment or entitlement history cannot be deleted; deactivate them instead.`,
+                              );
+                              if (confirmed) remove.mutate(plan.id);
+                            }}
+                          >
+                            Delete
                           </button>
                           <button
                             type="button"
