@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
-import { LabCard } from '@/components/labs/lab-card';
 import { LabFilters } from '@/components/labs/lab-filters';
+import { LabPreviewCard, LabPreviewSkeleton } from '@/components/labs/lab-preview-card';
 import { QueryState } from '@/components/ui/query-state';
 import { useLabs } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
-import { labSearchBlob, labTypeLabel } from '@/lib/lab';
+import { labSearchBlob } from '@/lib/lab';
 import type { LabType } from '@/types/content';
 
 export function LabsPage() {
@@ -35,7 +35,12 @@ export function LabsPage() {
       .filter((lab) => labType === 'all' || lab.lab_type?.toLowerCase() === labType)
       .filter((lab) => {
         if (!needle) return true;
-        if (!signedIn) return lab.name.toLowerCase().includes(needle);
+        if (!signedIn) {
+          return [lab.name, lab.description ?? '', lab.lab_type ?? '']
+            .join(' ')
+            .toLowerCase()
+            .includes(needle);
+        }
         if (labSearchBlob(lab).toLowerCase().includes(needle)) return true;
         if (digits.length < 3) return false;
         return (lab.contact_mobile ?? '').replace(/\D/g, '').includes(digits);
@@ -62,8 +67,8 @@ export function LabsPage() {
           <h1 className="text-2xl font-extrabold tracking-tight text-navy">Labs</h1>
           <p className="mt-1 text-sm text-muted">
             {signedIn
-              ? 'Testing laboratories, with contact details.'
-              : 'Testing laboratories. Login to see full lab details.'}
+              ? 'Testing laboratories. Open a card to see contact details.'
+              : 'Testing laboratories. Login to view full lab details.'}
           </p>
         </div>
         {query.data ? (
@@ -81,7 +86,9 @@ export function LabsPage() {
           labType={labType}
           onSearchChange={setSearch}
           onLabTypeChange={setLabType}
-          searchPlaceholder={signedIn ? 'Search by name, address, contact...' : 'Search labs by name'}
+          searchPlaceholder={
+            signedIn ? 'Search by name, address, contact...' : 'Search labs by name or description'
+          }
         />
       </div>
 
@@ -92,16 +99,8 @@ export function LabsPage() {
             aria-busy="true"
             aria-label="Loading labs"
           >
-            {[0, 1, 2].map((key) => (
-              <div key={key} className="overflow-hidden rounded-xl border border-line bg-white">
-                <div className="aspect-[16/10] animate-pulse bg-slate-100" />
-                <div className="space-y-2 p-4">
-                  <div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" />
-                  <div className="h-3 w-full animate-pulse rounded bg-slate-100" />
-                  <div className="h-3 w-5/6 animate-pulse rounded bg-slate-100" />
-                  <div className="h-3 w-1/2 animate-pulse rounded bg-slate-100" />
-                </div>
-              </div>
+            {[0, 1, 2, 3].map((key) => (
+              <LabPreviewSkeleton key={key} />
             ))}
           </div>
         ) : (
@@ -112,35 +111,16 @@ export function LabsPage() {
             onRetry={() => void query.refetch()}
           >
             {labs.length ? (
-              signedIn ? (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-                  {labs.map((lab) => (
-                    <LabCard key={lab.id} lab={lab} compact />
-                  ))}
-                </div>
-              ) : (
-                <ol className="overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-                  {labs.map((lab, index) => (
-                    <li key={lab.id} className="border-t border-line first:border-t-0">
-                      <button
-                        type="button"
-                        className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50"
-                        onClick={() => openLab(lab.id)}
-                      >
-                        <span className="w-8 shrink-0 text-sm font-semibold text-muted">
-                          {index + 1}
-                        </span>
-                        <span className="min-w-0 flex-1 text-sm font-semibold text-navy">
-                          {lab.name}
-                        </span>
-                        <span className="shrink-0 text-xs font-semibold text-muted">
-                          {labTypeLabel(lab.lab_type)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-              )
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                {labs.map((lab) => (
+                  <LabPreviewCard
+                    key={lab.id}
+                    lab={lab}
+                    locked={!signedIn}
+                    onView={() => openLab(lab.id)}
+                  />
+                ))}
+              </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-line bg-white px-6 py-12 text-center">
                 <h2 className="text-lg font-bold text-navy">No labs found</h2>

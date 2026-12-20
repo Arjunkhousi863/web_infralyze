@@ -57,7 +57,7 @@ export function LabDetailPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-none px-4 py-6 sm:px-5">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-5">
       <Link to="/labs" className="text-sm font-semibold text-brand hover:underline">
         Back to labs
       </Link>
@@ -77,9 +77,7 @@ export function LabDetailPage() {
                 <span aria-hidden="true"> / </span>
                 <span className="font-semibold text-ink">{lab.name}</span>
               </nav>
-              <div className="max-w-md">
-                <LabCard lab={lab} linkTitle={false} compact />
-              </div>
+              <LabCard lab={lab} linkTitle={false} />
             </>
           ) : null}
         </QueryState>
