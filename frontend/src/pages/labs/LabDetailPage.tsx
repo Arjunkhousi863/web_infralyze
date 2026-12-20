@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
-import { LabCard } from '@/components/labs/lab-card';
+import { LabDetailView } from '@/components/labs/lab-detail-view';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
 import { useLab } from '@/hooks/queries';
@@ -57,11 +57,11 @@ export function LabDetailPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-5">
+    <div className="mx-auto w-full max-w-none px-4 py-5 sm:px-6 lg:px-8">
       <Link to="/labs" className="text-sm font-semibold text-brand hover:underline">
         Back to labs
       </Link>
-      <div className="mt-4">
+      <div className="mt-3">
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -77,7 +77,7 @@ export function LabDetailPage() {
                 <span aria-hidden="true"> / </span>
                 <span className="font-semibold text-ink">{lab.name}</span>
               </nav>
-              <LabCard lab={lab} linkTitle={false} />
+              <LabDetailView lab={lab} />
             </>
           ) : null}
         </QueryState>
