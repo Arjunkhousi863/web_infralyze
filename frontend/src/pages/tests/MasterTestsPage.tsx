@@ -390,11 +390,13 @@ export function MasterTestsPage() {
                   <th className="px-2.5 py-2">Test on</th>
                   <th className="px-2.5 py-2">Material / Operation</th>
                   <th className="px-2.5 py-2">Method</th>
-                  <th className="px-2.5 py-2">
-                    <button type="button" onClick={() => setNewestFirst((value) => !value)}>
-                      Date added {newestFirst ? '↓' : '↑'}
-                    </button>
-                  </th>
+                  {admin ? (
+                    <th className="px-2.5 py-2">
+                      <button type="button" onClick={() => setNewestFirst((value) => !value)}>
+                        Date added {newestFirst ? '↓' : '↑'}
+                      </button>
+                    </th>
+                  ) : null}
                   <th className="px-2.5 py-2">Posted by</th>
                   {admin ? <th className="px-2.5 py-2 text-right">Action</th> : null}
                 </tr>
@@ -416,7 +418,9 @@ export function MasterTestsPage() {
                       <td className="px-2.5 py-1.5">{item.test_on || '—'}</td>
                       <td className="max-w-sm px-2.5 py-1.5 text-slate-600">{item.targets}</td>
                       <td className="px-2.5 py-1.5">{item.method || '—'}</td>
-                      <td className="whitespace-nowrap px-2.5 py-1.5">{formatListDate(item.created_at)}</td>
+                      {admin ? (
+                        <td className="whitespace-nowrap px-2.5 py-1.5">{formatListDate(item.created_at)}</td>
+                      ) : null}
                       <td className="px-2.5 py-1.5">{item.posted_by}</td>
                       {admin ? (
                         <td className="px-2.5 py-1.5">
@@ -446,7 +450,7 @@ export function MasterTestsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={admin ? 9 : 8} className="px-3 py-8 text-center text-xs text-muted">
+                    <td colSpan={admin ? 9 : 7} className="px-3 py-8 text-center text-xs text-muted">
                       {search || typeFilter || testOnFilter
                         ? 'No tests match this search.'
                         : 'No tests yet. Posted lab and field tests will appear here.'}

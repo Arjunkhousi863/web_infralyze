@@ -547,11 +547,13 @@ export function CircularsPage() {
                   <th className="px-3 py-2.5">Title</th>
                   <th className="px-3 py-2.5">Category</th>
                   <th className="px-3 py-2.5">Issued by</th>
-                  <th className="px-3 py-2.5">
-                    <button type="button" onClick={() => setNewestFirst((value) => !value)}>
-                      Circular date {newestFirst ? '↓' : '↑'}
-                    </button>
-                  </th>
+                  {admin ? (
+                    <th className="px-3 py-2.5">
+                      <button type="button" onClick={() => setNewestFirst((value) => !value)}>
+                        Circular date {newestFirst ? '↓' : '↑'}
+                      </button>
+                    </th>
+                  ) : null}
                   {admin ? <th className="px-3 py-2.5">Uploaded by</th> : null}
                   {admin ? <th className="px-3 py-2.5">Uploaded date</th> : null}
                   <th className="px-3 py-2.5 text-right">ACTION</th>
@@ -587,7 +589,9 @@ export function CircularsPage() {
                         )}
                       </td>
                       <td className="px-3 py-2.5">{item.issued_by || '—'}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5">{formatListDate(item.circular_date)}</td>
+                      {admin ? (
+                        <td className="whitespace-nowrap px-3 py-2.5">{formatListDate(item.circular_date)}</td>
+                      ) : null}
                       {admin ? <td className="px-3 py-2.5">{item.uploader_name}</td> : null}
                       {admin ? (
                         <td className="whitespace-nowrap px-3 py-2.5">{formatListDate(item.created_at)}</td>
@@ -640,7 +644,7 @@ export function CircularsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={admin ? 8 : 6} className="px-4 py-10 text-center text-sm text-muted">
+                    <td colSpan={admin ? 8 : 5} className="px-4 py-10 text-center text-sm text-muted">
                       {search || categoryFilter || issuerFilter
                         ? 'No circulars match this search.'
                         : 'No circulars yet.'}
@@ -703,7 +707,7 @@ export function CircularsPage() {
                   </span>
                 ) : null}
                 <span>{viewing.issued_by}</span>
-                <span>{formatListDate(viewing.circular_date)}</span>
+                {admin ? <span>{formatListDate(viewing.circular_date)}</span> : null}
               </div>
               {viewLoading ? (
                 <div className="grid place-items-center py-8 text-muted">

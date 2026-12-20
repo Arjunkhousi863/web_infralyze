@@ -466,7 +466,9 @@ export function ChapterItemsPage() {
                           <th className="px-3 py-3">Description</th>
                           <th className="whitespace-nowrap px-3 py-3">Unit</th>
                           <th className="whitespace-nowrap px-3 py-3">Rate</th>
-                          <th className="whitespace-nowrap px-3 py-3">Date added</th>
+                          {admin ? (
+                            <th className="whitespace-nowrap px-3 py-3">Date added</th>
+                          ) : null}
                           {admin ? (
                             <th className="whitespace-nowrap px-3 py-3">Added by</th>
                           ) : null}
@@ -556,9 +558,11 @@ export function ChapterItemsPage() {
                               <td className="whitespace-nowrap px-3 py-3 font-medium">
                                 {formatRate(item.rate)}
                               </td>
-                              <td className="whitespace-nowrap px-3 py-3 text-muted">
-                                {formatAddedDate(item.created_at)}
-                              </td>
+                              {admin ? (
+                                <td className="whitespace-nowrap px-3 py-3 text-muted">
+                                  {formatAddedDate(item.created_at)}
+                                </td>
+                              ) : null}
                               {admin ? (
                                 <td className="whitespace-nowrap px-3 py-3 text-muted">
                                   {item.added_by_name?.trim() || '—'}
