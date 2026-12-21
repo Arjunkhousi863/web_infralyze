@@ -20,7 +20,7 @@ export function SiteFooter() {
     { label: 'Circulars', to: '/circulars' },
     staff
       ? { label: 'Tests', to: '/tests' }
-      : { label: 'Standard Materials', to: '/standard-materials' },
+      : { label: 'Construction Materials', to: '/standard-materials' },
     { label: 'Labs', to: '/labs' },
     { label: 'Plans', to: '/plans' },
     { label: 'Quiz', to: '/quiz' },

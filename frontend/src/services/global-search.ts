@@ -91,11 +91,18 @@ const sections: Array<{
     staffOnly: true,
   },
   {
-    title: 'Standard Materials',
+    title: 'Construction Materials',
     href: '/standard-materials',
-    aliases: ['standard material', 'standard materials', 'material', 'materials'],
+    aliases: [
+      'construction material',
+      'construction materials',
+      'standard material',
+      'standard materials',
+      'material',
+      'materials',
+    ],
     kind: 'section',
-    subtitle: 'Standard test materials',
+    subtitle: 'Construction materials used in quality-control tests',
     userOnly: true,
   },
   {
@@ -231,7 +238,7 @@ export function globalKindLabel(kind: GlobalSearchKind): string {
   if (kind === 'page') return 'Page';
   if (kind === 'lab') return 'Lab';
   if (kind === 'test') return 'Master test';
-  if (kind === 'material') return 'Standard material';
+  if (kind === 'material') return 'Construction material';
   if (kind === 'criteria') return 'Acceptance criteria';
   if (kind === 'circular') return 'Circular';
   if (kind === 'sor_item') return 'SOR item';
@@ -296,13 +303,13 @@ export async function searchSite(query: string, options: SearchOptions): Promise
 
   for (const material of index.materials) {
     if (!material.is_standard) continue;
-    const score = scoreText(q, material.name, 'standard material');
+    const score = scoreText(q, material.name, 'construction material');
     if (!score) continue;
     hits.push({
       id: material.id,
       kind: 'material',
       title: material.name,
-      subtitle: 'Standard material',
+      subtitle: 'Construction material',
       href: `/standard-materials?q=${encodeURIComponent(material.name)}`,
       score,
     });

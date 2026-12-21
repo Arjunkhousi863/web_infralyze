@@ -82,6 +82,7 @@ export function normalizeMaterial(value: unknown): TestMaterial {
     sort_order: Number.isFinite(order) ? order : 0,
     created_at: asString(record.created_at),
     is_standard: record.is_standard !== false,
+    lab_type: asString(record.lab_type) || null,
   };
 }
 
@@ -166,14 +167,19 @@ export const testsService = {
     );
     return rows.map(normalizeMaterial).filter((item) => item.id && item.name);
   },
-  async listStandardMaterials(signedIn = false): Promise<TestMaterial[]> {
+  async listStandardMaterials(
+    signedIn = false,
+    labType?: 'government' | 'private',
+  ): Promise<TestMaterial[]> {
     const paths = signedIn
       ? ['/api/v1/user/test-materials/standard', '/api/v1/public/test-materials/standard']
       : ['/api/v1/public/test-materials/standard'];
     let lastError: unknown;
     for (const path of paths) {
       try {
-        const { data } = await authHttp.get<unknown>(path);
+        const { data } = await authHttp.get<unknown>(path, {
+          params: labType ? { lab_type: labType } : undefined,
+        });
         return unwrapList(data)
           .map(normalizeMaterial)
           .filter((item) => item.id && item.name);

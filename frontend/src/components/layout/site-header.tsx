@@ -34,7 +34,7 @@ function testsActive(pathname: string) {
 function libraryNav(staff: boolean): Array<NavLinkItem | NavGroupItem> {
   return navItems.map((item) =>
     'menu' in item && item.menu && !staff
-      ? { label: 'Standard Materials', to: '/standard-materials' }
+      ? { label: 'Construction Materials', to: '/standard-materials' }
       : item,
   );
 }

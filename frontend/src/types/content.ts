@@ -389,6 +389,7 @@ export type TestLookupInput = {
 
 export type TestMaterial = TestLookup & {
   is_standard: boolean;
+  lab_type?: string | null;
 };
 
 export type TestMaterialInput = TestLookupInput & {
