@@ -75,16 +75,17 @@ export function CircularViewPage() {
   if (!signedIn) {
     return (
       <div className="px-4 py-8">
-        <h1 className="text-xl font-extrabold text-navy">You are not allowed to access</h1>
+        <h1 className="text-xl font-extrabold text-navy">Log in to continue</h1>
         <p className="mt-2 text-sm text-muted">
-          Login first. After you log in, this circular is accessible and downloadable.
+          This circular is available after you sign in. Log in or create an account to view and
+          download it.
         </p>
         <button
           type="button"
           className="mt-4 text-sm font-semibold text-brand hover:underline"
           onClick={() => openLogin(viewHref)}
         >
-          Login to view this circular
+          Log in to view this circular
         </button>
         <Link to="/circulars" className="mt-4 ml-4 inline-block text-sm font-semibold text-brand">
           Back to circulars

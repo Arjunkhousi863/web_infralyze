@@ -215,14 +215,16 @@ export function ChapterItemDetailPage() {
   if (!signedIn) {
     return (
       <Container wide className="py-10">
-        <h1 className="text-xl font-extrabold text-navy">You are not allowed to access</h1>
-        <p className="mt-2 text-sm text-muted">Login first. After you log in, this item is fully visible.</p>
+        <h1 className="text-xl font-extrabold text-navy">Log in to continue</h1>
+        <p className="mt-2 text-sm text-muted">
+          This item is available after you sign in. Log in or create an account to view it.
+        </p>
         <button
           type="button"
           className="mt-4 text-sm font-semibold text-brand hover:underline"
           onClick={() => openLogin(itemHref)}
         >
-          Login to view this item
+          Log in to view this item
         </button>
         <LoginRequiredDialog
           open={loginOpen}

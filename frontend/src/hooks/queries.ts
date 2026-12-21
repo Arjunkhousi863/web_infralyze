@@ -449,15 +449,10 @@ export function useAdminTestOn() {
   });
 }
 
-export function useStandardMaterials(
-  enabled: boolean,
-  signedIn: boolean,
-  labType: 'all' | 'government' | 'private' = 'all',
-) {
+export function useStandardMaterials(enabled: boolean, signedIn: boolean) {
   return useQuery({
-    queryKey: [...queryKeys.standardMaterials, signedIn ? 'user' : 'public', labType],
-    queryFn: () =>
-      testsService.listStandardMaterials(signedIn, labType === 'all' ? undefined : labType),
+    queryKey: [...queryKeys.standardMaterials, signedIn ? 'user' : 'public'],
+    queryFn: () => testsService.listStandardMaterials(signedIn),
     enabled,
   });
 }

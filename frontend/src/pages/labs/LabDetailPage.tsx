@@ -37,16 +37,16 @@ export function LabDetailPage() {
   if (!signedIn) {
     return (
       <div className="mx-auto w-full max-w-none px-4 py-8 sm:px-5">
-        <h1 className="text-xl font-extrabold text-navy">You are not allowed to access</h1>
+        <h1 className="text-xl font-extrabold text-navy">Log in to continue</h1>
         <p className="mt-2 text-sm text-muted">
-          Login first. After you log in, this lab’s full details are visible.
+          Full lab details are available after you sign in. Log in or create an account to view them.
         </p>
         <button
           type="button"
           className="mt-4 text-sm font-semibold text-brand hover:underline"
           onClick={() => openLogin(labHref)}
         >
-          Login to view this lab
+          Log in to view this lab
         </button>
         <Link to="/labs" className="mt-4 ml-4 inline-block text-sm font-semibold text-brand">
           Back to labs
