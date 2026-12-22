@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Eye, Trash2, X } from 'lucide-react';
+import { Eye, GripVertical, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { LabCard } from '@/components/labs/lab-card';
 import { LabFilters } from '@/components/labs/lab-filters';
@@ -9,6 +9,7 @@ import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { queryKeys, useAdminLabs } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import { labTypeLabel, wordCount } from '@/lib/lab';
 import { labsService } from '@/services/labs.service';
@@ -50,7 +51,12 @@ export function LabsAdminPage() {
   const [editing, setEditing] = useState<Lab | null>(null);
   const [viewing, setViewing] = useState<Lab | null>(null);
   const [form, setForm] = useState<FormState>(blank());
+  const [items, setItems] = useState<Lab[]>([]);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const [reordering, setReordering] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dragAllowed = useRef(false);
   const query = useAdminLabs({
     search: search.trim() || undefined,
     lab_type: labType,
@@ -58,11 +64,50 @@ export function LabsAdminPage() {
   const toast = useToast();
   const client = useQueryClient();
   const words = wordCount(form.description);
+  const searchActive = Boolean(search.trim());
+  const typeFilterActive = labType !== 'all';
+  const paginationActive = false;
+  const reorderLocked = searchActive || typeFilterActive || paginationActive;
+  const canReorder = !reorderLocked && !reordering;
 
   async function refresh() {
     await client.invalidateQueries({ queryKey: ['admin', 'labs'] });
     await client.invalidateQueries({ queryKey: ['labs'] });
     await client.invalidateQueries({ queryKey: queryKeys.lab(editing?.id ?? '') });
+  }
+
+  useEffect(() => {
+    if (reordering) return;
+    if (query.data) setItems(query.data);
+  }, [query.data, reordering]);
+
+  async function persistOrder(next: Lab[]) {
+    const previous = items;
+    setItems(next);
+    setReordering(true);
+    try {
+      const saved = await labsService.reorder(next.map((lab) => lab.id));
+      const ordered = saved.length ? saved : next;
+      setItems(ordered);
+      client.setQueryData(queryKeys.adminLabs('all', ''), ordered);
+      await client.invalidateQueries({ queryKey: ['labs'] });
+    } catch (error) {
+      setItems(previous);
+      toast(getErrorMessage(error), 'error');
+    } finally {
+      setReordering(false);
+    }
+  }
+
+  function moveItem(fromId: string, toId: string) {
+    if (!canReorder || fromId === toId) return;
+    const fromIndex = items.findIndex((item) => item.id === fromId);
+    const toIndex = items.findIndex((item) => item.id === toId);
+    if (fromIndex < 0 || toIndex < 0) return;
+    const next = [...items];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    void persistOrder(next);
   }
 
   function closeModal() {
@@ -181,6 +226,10 @@ export function LabsAdminPage() {
         />
       </div>
 
+      {reorderLocked ? (
+        <p className="mt-4 text-sm text-muted">Clear search and filters to reorder labs.</p>
+      ) : null}
+
       <div className="mt-6">
         <QueryState
           isLoading={query.isLoading}
@@ -188,66 +237,129 @@ export function LabsAdminPage() {
           error={query.error}
           onRetry={() => void query.refetch()}
         >
-          {query.data?.length ? (
+          {items.length ? (
             <ul className="space-y-3">
-              {query.data.map((lab) => (
-                <li
-                  key={lab.id}
-                  className="flex cursor-pointer flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-3 transition hover:border-brand/40 hover:bg-slate-50/70 sm:p-4"
-                  onClick={() => setViewing(lab)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      setViewing(lab);
-                    }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                >
-                  <div className="h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-line bg-surface">
-                    {lab.logo_url ? (
-                      <img src={lab.logo_url} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="grid h-full place-items-center text-[10px] font-semibold text-muted">
-                        No logo
-                      </div>
+              {items.map((lab) => {
+                const isDragging = dragId === lab.id;
+                const isOver = overId === lab.id && dragId !== lab.id;
+                return (
+                  <li
+                    key={lab.id}
+                    draggable={canReorder}
+                    className={cn(
+                      'flex cursor-pointer flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-3 transition hover:border-brand/40 hover:bg-slate-50/70 sm:p-4',
+                      isDragging && 'opacity-40',
+                      isOver && 'border-brand/40 bg-brand/5',
                     )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-sm font-extrabold text-navy">{lab.name}</h2>
-                      <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                        {labTypeLabel(lab.lab_type)}
-                      </span>
-                    </div>
-                    <p className="mt-1 truncate text-xs text-muted">
-                      {[lab.contact_person, lab.contact_mobile, lab.email]
-                        .filter(Boolean)
-                        .join(' · ') || 'No contact details yet'}
-                    </p>
-                    {lab.address ? (
-                      <p className="mt-0.5 truncate text-xs text-muted">{lab.address}</p>
-                    ) : null}
-                  </div>
-                  <div
-                    className="flex shrink-0 gap-2"
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
+                    onClick={() => setViewing(lab)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        setViewing(lab);
+                      }
+                    }}
+                    onDragStart={(event) => {
+                      if (!canReorder || !dragAllowed.current) {
+                        event.preventDefault();
+                        return;
+                      }
+                      setDragId(lab.id);
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', lab.id);
+                    }}
+                    onDragOver={(event) => {
+                      if (!canReorder) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'move';
+                      if (overId !== lab.id) setOverId(lab.id);
+                    }}
+                    onDragLeave={() => {
+                      if (overId === lab.id) setOverId(null);
+                    }}
+                    onDrop={(event) => {
+                      if (!canReorder) return;
+                      event.preventDefault();
+                      const fromId = event.dataTransfer.getData('text/plain') || dragId;
+                      dragAllowed.current = false;
+                      setOverId(null);
+                      setDragId(null);
+                      if (fromId) moveItem(fromId, lab.id);
+                    }}
+                    onDragEnd={() => {
+                      dragAllowed.current = false;
+                      setDragId(null);
+                      setOverId(null);
+                    }}
+                    role="button"
+                    tabIndex={0}
                   >
-                    <Button size="sm" variant="secondary" onClick={() => setViewing(lab)}>
-                      <Eye size={15} />
-                      View
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => startEdit(lab)}>
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="dangerOutline" onClick={() => confirmDelete(lab)}>
-                      <Trash2 size={15} />
-                      Delete
-                    </Button>
-                  </div>
-                </li>
-              ))}
+                    <span
+                      role="button"
+                      tabIndex={canReorder ? 0 : -1}
+                      aria-label={`Drag to reorder ${lab.name}`}
+                      aria-disabled={!canReorder}
+                      className={cn(
+                        'shrink-0 touch-none text-slate-300',
+                        canReorder
+                          ? 'cursor-grab hover:text-slate-500 active:cursor-grabbing'
+                          : 'cursor-not-allowed opacity-40',
+                      )}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                      onMouseDown={() => {
+                        if (canReorder) dragAllowed.current = true;
+                      }}
+                      onTouchStart={() => {
+                        if (canReorder) dragAllowed.current = true;
+                      }}
+                    >
+                      <GripVertical size={18} />
+                    </span>
+                    <div className="h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-line bg-surface">
+                      {lab.logo_url ? (
+                        <img src={lab.logo_url} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="grid h-full place-items-center text-[10px] font-semibold text-muted">
+                          No logo
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="truncate text-sm font-extrabold text-navy">{lab.name}</h2>
+                        <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                          {labTypeLabel(lab.lab_type)}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-xs text-muted">
+                        {[lab.contact_person, lab.contact_mobile, lab.email]
+                          .filter(Boolean)
+                          .join(' · ') || 'No contact details yet'}
+                      </p>
+                      {lab.address ? (
+                        <p className="mt-0.5 truncate text-xs text-muted">{lab.address}</p>
+                      ) : null}
+                    </div>
+                    <div
+                      className="flex shrink-0 gap-2"
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <Button size="sm" variant="secondary" onClick={() => setViewing(lab)}>
+                        <Eye size={15} />
+                        View
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => startEdit(lab)}>
+                        Edit
+                      </Button>
+                      <Button size="sm" variant="dangerOutline" onClick={() => confirmDelete(lab)}>
+                        <Trash2 size={15} />
+                        Delete
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <EmptyState title="No labs yet" body="Add a lab to show it in the public directory." />

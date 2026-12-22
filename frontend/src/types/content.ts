@@ -117,6 +117,7 @@ export type Lab = {
   map_url?: string | null;
   uploaded_by?: string | null;
   created_at: string;
+  sort_order?: number;
 };
 
 export type LabWrite = {

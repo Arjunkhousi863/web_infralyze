@@ -55,10 +55,27 @@ export const labsService = {
     return data;
   },
   async listAdmin(params: LabListParams = {}): Promise<Lab[]> {
-    const { data } = await authHttp.get<Lab[]>('/api/v1/labs/admin', {
-      params: listParams(params),
-    });
-    return data;
+    const limit = params.limit ?? 200;
+    const labs: Lab[] = [];
+    const seen = new Set<string>();
+    let offset = params.offset ?? 0;
+
+    for (let pageIndex = 0; pageIndex < 25; pageIndex += 1) {
+      const { data } = await authHttp.get<Lab[]>('/api/v1/labs/admin', {
+        params: listParams({ ...params, limit, offset }),
+      });
+      const page = Array.isArray(data) ? data : [];
+      const fresh = page.filter((lab) => lab?.id && !seen.has(lab.id));
+      if (!fresh.length) break;
+      for (const lab of fresh) {
+        seen.add(lab.id);
+        labs.push(lab);
+      }
+      if (page.length < limit) break;
+      offset += limit;
+    }
+
+    return labs;
   },
   async create(input: LabWrite): Promise<Lab> {
     const body = new FormData();
@@ -74,5 +91,11 @@ export const labsService = {
   },
   async remove(labId: string): Promise<void> {
     await authHttp.delete(`/api/v1/labs/admin/${labId}`);
+  },
+  async reorder(labIds: string[]): Promise<Lab[]> {
+    const { data } = await authHttp.put<Lab[]>('/api/v1/labs/admin/reorder', {
+      lab_ids: labIds,
+    });
+    return Array.isArray(data) ? data : [];
   },
 };

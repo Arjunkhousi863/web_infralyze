@@ -44,9 +44,7 @@ export function LabsPage() {
         if (labSearchBlob(lab).toLowerCase().includes(needle)) return true;
         if (digits.length < 3) return false;
         return (lab.contact_mobile ?? '').replace(/\D/g, '').includes(digits);
-      })
-      .slice()
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+      });
   }, [query.data, search, labType, signedIn]);
 
   function clearFilters() {
