@@ -6,18 +6,13 @@ import { Container, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  queryKeys,
-  useBillingPlans,
-  useMyBillingEntitlements,
-  useProjectCategories,
-} from '@/hooks/queries';
+import { queryKeys, useBillingPlans, useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
-import { formatDateTime, fullName } from '@/lib/format';
+import { fullName } from '@/lib/format';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { billingService } from '@/services/billing.service';
 import type { BillingPlan } from '@/types/billing';
@@ -44,7 +39,6 @@ export function PlansPage() {
   const client = useQueryClient();
   const signedIn = status === 'authenticated';
   const plansQuery = useBillingPlans(null, status !== 'loading', signedIn);
-  const entitlementsQuery = useMyBillingEntitlements(signedIn);
   const categoriesQuery = useProjectCategories();
   const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
 
@@ -63,10 +57,7 @@ export function PlansPage() {
   }, [plansQuery.data]);
 
   async function refresh() {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: queryKeys.billingPlans() }),
-      client.invalidateQueries({ queryKey: queryKeys.myBillingEntitlements }),
-    ]);
+    await client.invalidateQueries({ queryKey: queryKeys.billingPlans() });
   }
 
   async function buyPlan(plan: BillingPlan) {
@@ -106,9 +97,6 @@ export function PlansPage() {
     }
   }
 
-  const activeEntitlements =
-    entitlementsQuery.data?.entitlements.filter((item) => item.is_currently_active) ?? [];
-
   return (
     <div>
       <PageHeader
@@ -136,36 +124,6 @@ export function PlansPage() {
                   Log in
                 </Link>
               </div>
-            ) : null}
-
-            {entitlementsQuery.data?.has_full_admin_access ? (
-              <div className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                Your admin role already has full library access. You can still test purchases below.
-              </div>
-            ) : null}
-
-            {activeEntitlements.length > 0 ? (
-              <section className="mb-8 rounded-2xl border border-line bg-white p-5">
-                <h2 className="text-base font-extrabold text-navy">Your active access</h2>
-                <ul className="mt-3 space-y-2">
-                  {activeEntitlements.map((item) => (
-                    <li
-                      key={item.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2 text-sm"
-                    >
-                      <span className="font-semibold text-ink">
-                        {item.project_category_id
-                          ? categoryName.get(item.project_category_id) || 'Category'
-                          : 'Global'}{' '}
-                        · v{item.unlocked_versions.join(', v')}
-                      </span>
-                      <span className="text-muted">
-                        Until {formatDateTime(item.expires_at)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
             ) : null}
 
             <QueryState
