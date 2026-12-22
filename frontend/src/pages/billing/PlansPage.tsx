@@ -32,7 +32,7 @@ function planStatus(plan: BillingPlan): 'owned' | 'eligible' | 'locked' {
 }
 
 export function PlansPage() {
-  usePageTitle('Plans');
+  usePageTitle('Pricing');
   const { user, status } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
@@ -100,7 +100,7 @@ export function PlansPage() {
   return (
     <div>
       <PageHeader
-        title="Plans"
+        title="Pricing"
         subtitle="Unlock SOR version access for a fixed period. Pick a plan, pay securely with Razorpay, and start using the library."
       />
 

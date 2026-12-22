@@ -22,8 +22,7 @@ export function SiteFooter() {
       ? { label: 'Tests', to: '/tests' }
       : { label: 'Construction Materials', to: '/standard-materials' },
     { label: 'Labs', to: '/labs' },
-    { label: 'Plans', to: '/plans' },
-    { label: 'Quiz', to: '/quiz' },
+    { label: 'Pricing', to: '/plans', dividerBefore: true },
   ];
   const columns = [
     { title: 'Library', links: library },
@@ -48,6 +47,9 @@ export function SiteFooter() {
               <ul className="mt-4 space-y-2 text-sm text-blue-100/80">
                 {column.links.map((link) => (
                   <li key={link.to}>
+                    {'dividerBefore' in link && link.dividerBefore ? (
+                      <div className="my-3 border-t border-white/15" aria-hidden="true" />
+                    ) : null}
                     <Link to={link.to} className="transition-colors hover:text-white">
                       {link.label}
                     </Link>
@@ -64,10 +66,6 @@ export function SiteFooter() {
                 <MapPin size={16} className="mt-0.5 shrink-0 text-blue-200" aria-hidden="true" />
                 <address className="not-italic leading-6">
                   <span className="block font-semibold text-white">INFRALYZE</span>
-                  96, Regal Kasturi Regal town,
-                  <br />
-                  Khajurikalan, Awadhpuri
-                  <br />
                   Bhopal, PIN 462022
                 </address>
               </li>

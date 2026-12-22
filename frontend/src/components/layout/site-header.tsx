@@ -9,7 +9,7 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '@/components/brand/logo';
 import { GlobalSearch } from '@/components/layout/global-search';
@@ -83,8 +83,12 @@ export function SiteHeader() {
           <Logo />
         </Link>
         <nav className="ml-2 hidden items-center gap-0.5 lg:flex" aria-label="Primary">
-          {primaryNav.map((item) =>
-            'menu' in item && item.menu ? (
+          {primaryNav.map((item) => (
+            <Fragment key={item.label}>
+              {'dividerBefore' in item && item.dividerBefore ? (
+                <span className="mx-1.5 h-5 w-px bg-slate-300" aria-hidden="true" />
+              ) : null}
+              {'menu' in item && item.menu ? (
               <div key={item.label} className="relative" ref={testsMenuRef}>
                 <button
                   type="button"
@@ -214,8 +218,9 @@ export function SiteHeader() {
               >
                 {item.label}
               </NavLink>
-            ),
-          )}
+            )}
+            </Fragment>
+          ))}
         </nav>
         <GlobalSearch />
         <div className="ml-auto flex items-center gap-2 md:ml-0">
@@ -298,9 +303,13 @@ export function SiteHeader() {
             </div>
           ) : null}
           <div className="flex flex-col gap-1">
-            {primaryNav.map((item) =>
-              'menu' in item && item.menu ? (
-                <div key={item.label} className="px-2 py-1">
+            {primaryNav.map((item) => (
+              <Fragment key={item.label}>
+              {'dividerBefore' in item && item.dividerBefore ? (
+                <div className="my-2 border-t border-line" aria-hidden="true" />
+              ) : null}
+              {'menu' in item && item.menu ? (
+                <div className="px-2 py-1">
                   <p className="text-xs font-bold uppercase tracking-wide text-muted">{item.label}</p>
                   {item.menu.map((child) => (
                     <Link
@@ -347,14 +356,14 @@ export function SiteHeader() {
                 </div>
               ) : (
                 <Link
-                  key={item.to}
                   to={item.to}
                   className="rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-50"
                 >
                   {item.label}
                 </Link>
-              ),
-            )}
+              )}
+              </Fragment>
+            ))}
           </div>
         </div>
       ) : null}

@@ -35,7 +35,7 @@ export function feedbackStatusLabel(value: string): string {
   return feedbackStatuses.find((status) => status.value === value)?.label ?? value;
 }
 
-export type NavLinkItem = { label: string; to: string };
+export type NavLinkItem = { label: string; to: string; dividerBefore?: boolean };
 export type NavMenuItem = { label: string; description: string; to: string };
 export type NavGroupItem = {
   label: string;
@@ -66,8 +66,7 @@ export const navItems: Array<NavLinkItem | NavGroupItem> = [
     ],
   },
   { label: 'Labs', to: '/labs' },
-  { label: 'Plans', to: '/plans' },
-  { label: 'Quiz', to: '/quiz' },
+  { label: 'Pricing', to: '/plans', dividerBefore: true },
 ];
 
 export const features = [

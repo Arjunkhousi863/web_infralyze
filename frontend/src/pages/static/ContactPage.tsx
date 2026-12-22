@@ -21,13 +21,7 @@ export function ContactPage() {
           <h2 className="text-lg font-extrabold text-navy">Contact</h2>
           <address className="mt-4 text-sm not-italic leading-6 text-muted">
             <span className="block font-semibold text-navy">INFRALYZE</span>
-            96, Regal Kasturi Regal town,
-            <br />
-            Khajurikalan, Awadhpuri
-            <br />
-            Bhopal
-            <br />
-            PIN 462022
+            Bhopal, PIN 462022
           </address>
           <p className="mt-4 text-sm text-muted">
             <a href="tel:9132718343" className="font-semibold text-brand hover:underline">
