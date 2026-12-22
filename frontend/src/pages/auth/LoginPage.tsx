@@ -13,6 +13,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { getErrorMessage } from '@/lib/errors';
 import { destinationFor } from '@/lib/roles';
+import { FORCED_LOGOUT_MESSAGE, FORCED_LOGOUT_TITLE } from '@/lib/session';
 import type { UserProfile } from '@/types/auth';
 
 const schema = z.object({
@@ -24,7 +25,7 @@ type LoginValues = z.infer<typeof schema>;
 
 export function LoginPage() {
   usePageTitle('Log in');
-  const { loginWithEmail } = useAuth();
+  const { loginWithEmail, forcedLogout } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [tab, setTab] = useState<'email' | 'phone'>('email');
@@ -72,6 +73,12 @@ export function LoginPage() {
         </>
       }
     >
+      {forcedLogout ? (
+        <div className="mb-5">
+          <p className="mb-2 text-sm font-extrabold text-navy">{FORCED_LOGOUT_TITLE}</p>
+          <FormBanner message={FORCED_LOGOUT_MESSAGE} />
+        </div>
+      ) : null}
       <div className="mb-5 grid grid-cols-2 rounded-full bg-surface p-1 text-sm font-bold">
         <button
           type="button"

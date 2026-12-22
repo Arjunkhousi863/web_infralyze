@@ -7,6 +7,7 @@ export type AuthStatus = 'loading' | 'authenticated' | 'anonymous';
 export type AuthContextValue = {
   user: UserProfile | null;
   status: AuthStatus;
+  forcedLogout: boolean;
   loginWithEmail: (email: string, password: string) => Promise<AuthSession>;
   registerWithEmail: (input: RegisterEmailInput) => Promise<AuthSession>;
   completeSession: (session: AuthSession) => AuthSession;

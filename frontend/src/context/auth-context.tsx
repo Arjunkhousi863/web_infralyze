@@ -1,22 +1,43 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AuthContext, type AuthContextValue, type AuthStatus } from '@/context/auth-state';
 import { isUnauthorized } from '@/lib/errors';
+import { isSessionReplacedError } from '@/lib/http';
+import { clearForcedLogoutNotice } from '@/lib/session';
 import { authStorage, sessionEvents } from '@/lib/storage';
 import { authService } from '@/services/auth.service';
 import type { AuthSession, ProfileUpdate, RegisterEmailInput, UserProfile } from '@/types/auth';
+
+const SESSION_POLL_MS = 25_000;
 
 function canStartSession(session: AuthSession): boolean {
   return Boolean(session.access_token) && !session.email_confirmation_required;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
+  const [forcedLogout, setForcedLogout] = useState(false);
+
+  const becomeAnonymous = useCallback(
+    (replaced: boolean) => {
+      authStorage.clear();
+      queryClient.clear();
+      setUser(null);
+      setStatus('anonymous');
+      if (replaced) setForcedLogout(true);
+    },
+    [queryClient],
+  );
 
   const completeSession = useCallback((session: AuthSession) => {
     if (canStartSession(session)) {
       authStorage.setSession(session);
+      authStorage.setUserCache(session.user);
+      clearForcedLogoutNotice();
+      setForcedLogout(false);
       setUser(session.user);
       setStatus('authenticated');
     }
@@ -33,12 +54,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const profile = await authService.me();
         if (!active) return;
+        authStorage.setUserCache(profile);
         setUser(profile);
         setStatus('authenticated');
       } catch (error) {
         if (!active) return;
+        if (isSessionReplacedError(error)) {
+          becomeAnonymous(true);
+          return;
+        }
         if (isUnauthorized(error) || !authStorage.getAccessToken()) {
-          authStorage.clear();
+          becomeAnonymous(false);
+          return;
         }
         setUser(null);
         setStatus('anonymous');
@@ -48,14 +75,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [becomeAnonymous]);
 
   useEffect(() => {
-    return sessionEvents.subscribe(() => {
-      setUser(null);
-      setStatus('anonymous');
+    return sessionEvents.subscribe((reason) => {
+      becomeAnonymous(reason === 'replaced');
     });
-  }, []);
+  }, [becomeAnonymous]);
+
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+
+    let cancelled = false;
+    async function checkSession() {
+      if (!authStorage.getAccessToken()) return;
+      try {
+        const profile = await authService.me();
+        if (cancelled) return;
+        authStorage.setUserCache(profile);
+        setUser(profile);
+      } catch (error) {
+        if (cancelled) return;
+        if (
+          isSessionReplacedError(error) ||
+          isUnauthorized(error) ||
+          !authStorage.getAccessToken()
+        ) {
+          becomeAnonymous(isSessionReplacedError(error));
+        }
+      }
+    }
+
+    const timer = window.setInterval(() => {
+      void checkSession();
+    }, SESSION_POLL_MS);
+
+    function onVisible() {
+      if (document.visibilityState === 'visible') void checkSession();
+    }
+
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
+  }, [becomeAnonymous, status]);
 
   const loginWithEmail = useCallback(
     async (email: string, password: string) =>
@@ -80,13 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Local sign-out still proceeds if the auth service is unreachable.
     }
-    authStorage.clear();
-    setUser(null);
-    setStatus('anonymous');
-  }, []);
+    becomeAnonymous(false);
+  }, [becomeAnonymous]);
 
   const updateProfile = useCallback(async (input: ProfileUpdate) => {
     const profile = await authService.updateMe(input);
+    authStorage.setUserCache(profile);
     setUser(profile);
     return profile;
   }, []);
@@ -95,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       status,
+      forcedLogout,
       loginWithEmail,
       registerWithEmail,
       completeSession,
@@ -108,6 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [
       user,
       status,
+      forcedLogout,
       loginWithEmail,
       registerWithEmail,
       completeSession,
