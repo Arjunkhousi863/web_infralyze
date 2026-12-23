@@ -11,6 +11,7 @@ import {
   draftsToReplaceRows,
   type DraftChapterItemTest,
 } from '@/components/sor/chapter-item-tests-editor';
+import { ChapterItemStandardMaterialTests } from '@/components/sor/chapter-item-standard-material-tests';
 import { ChapterItemTestsView } from '@/components/sor/chapter-item-tests-view';
 import { QueryState } from '@/components/ui/query-state';
 import { RichText } from '@/components/ui/rich-text';
@@ -347,6 +348,13 @@ export function ChapterItemDetailPage() {
                   }
                   detailsLocked={!signedIn}
                   loginHref={`/login?next=${encodeURIComponent(`/sors/${slug}/chapters/${chapterId}/items/${itemId}`)}`}
+                  criteria={criteria.data ?? []}
+                  admin={admin}
+                />
+
+                <ChapterItemStandardMaterialTests
+                  itemId={item.id}
+                  dataVersion={item.data_version}
                   criteria={criteria.data ?? []}
                   admin={admin}
                 />

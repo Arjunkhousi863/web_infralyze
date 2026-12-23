@@ -80,6 +80,10 @@ export const queryKeys = {
     ['chapter-item', admin ? 'admin' : 'user', itemId] as const,
   chapterItemTestsGrouped: (admin: boolean, itemId: string) =>
     ['chapter-item-tests', 'grouped', admin ? 'admin' : 'user', itemId] as const,
+  chapterItemStandardMaterials: (itemId: string) =>
+    ['chapter-item-standard-materials', itemId] as const,
+  chapterItemMaterialTests: (itemId: string, material: string, dataVersion?: number | null) =>
+    ['chapter-item-material-tests', itemId, material, dataVersion ?? ''] as const,
   adminUsers: (role: string, search: string) => ['admin', 'users', role, search] as const,
   adminRolePermissions: ['admin', 'role-permissions'] as const,
   myRolePermissions: ['role-permissions', 'me'] as const,
@@ -502,6 +506,27 @@ export function useChapterItemTestsGrouped(enabled: boolean, admin: boolean, ite
     queryKey: queryKeys.chapterItemTestsGrouped(admin, itemId),
     queryFn: () => chapterItemTestsService.listGrouped(itemId, admin),
     enabled: enabled && Boolean(itemId),
+  });
+}
+
+export function useChapterItemStandardMaterials(enabled: boolean, itemId: string) {
+  return useQuery({
+    queryKey: queryKeys.chapterItemStandardMaterials(itemId),
+    queryFn: () => chapterItemTestsService.listStandardMaterials(itemId),
+    enabled: enabled && Boolean(itemId),
+  });
+}
+
+export function useChapterItemMaterialTests(
+  enabled: boolean,
+  itemId: string,
+  material: string,
+  dataVersion?: number | null,
+) {
+  return useQuery({
+    queryKey: queryKeys.chapterItemMaterialTests(itemId, material, dataVersion),
+    queryFn: () => chapterItemTestsService.listMaterialTests(itemId, material, dataVersion),
+    enabled: enabled && Boolean(itemId) && Boolean(material),
   });
 }
 

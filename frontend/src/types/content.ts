@@ -508,6 +508,32 @@ export type ChapterItemTestsGrouped = {
   groups: ChapterItemTestGroup[];
 };
 
+export type ChapterItemStandardMaterial = {
+  id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  is_standard: boolean;
+};
+
+export type ChapterItemMaterialTest = {
+  test_name: string;
+  test_type?: string | null;
+  test_method?: string | null;
+  frequency?: string | null;
+  acceptance_criteria?: string | null;
+  reference?: string | null;
+  group_value?: string | null;
+  sort_order: number;
+};
+
+export type ChapterItemMaterialTests = {
+  chapter_item_id: string;
+  material: string;
+  is_standard: boolean;
+  tests: ChapterItemMaterialTest[];
+};
+
 export type ChapterItem = {
   id: string;
   chapter_id: string;
