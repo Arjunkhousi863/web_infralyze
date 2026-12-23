@@ -82,6 +82,7 @@ export const router = createBrowserRouter([
           { path: 'labs', element: <LabsPage /> },
           { path: 'labs/:labId', element: <LabDetailPage /> },
           { path: 'plans', element: <PlansPage /> },
+          { path: 'billing', element: <Navigate to="/plans" replace /> },
           { path: 'quiz', element: <QuizPage /> },
           { path: 'search', element: <SearchPage /> },
           { path: 'tests', element: <MasterTestsPage /> },
@@ -105,7 +106,6 @@ export const router = createBrowserRouter([
             element: <RequireAuth />,
             children: [
               { path: 'account', element: <ProfilePage /> },
-              { path: 'billing', element: <Navigate to="/plans" replace /> },
             ],
           },
           { path: '*', element: <NotFoundPage /> },

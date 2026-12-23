@@ -68,6 +68,11 @@ export function PlansPage() {
     return rows;
   }, [plansQuery.data]);
 
+  const paidPlans = useMemo(
+    () => plans.filter((plan) => !isFreeOrDefaultPlan(plan)),
+    [plans],
+  );
+
   const entitlements = entitlementsQuery.data;
   const payments = paymentsQuery.data ?? [];
 
@@ -259,7 +264,8 @@ export function PlansPage() {
                   No plans are available right now. Check back after an admin publishes one.
                 </p>
               ) : (
-                <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <div className="space-y-5">
+                  <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {plans.map((plan) => {
                     const state = planStatus(plan);
                     const paying = payingPlanId === plan.id;
@@ -364,6 +370,12 @@ export function PlansPage() {
                       </article>
                     );
                   })}
+                </div>
+                {paidPlans.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-4 text-sm text-muted">
+                    Paid plans will appear here when an admin publishes one. Your default plan stays included.
+                  </p>
+                ) : null}
                 </div>
               )}
             </QueryState>
