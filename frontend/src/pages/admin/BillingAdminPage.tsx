@@ -1,23 +1,27 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
 import {
-  queryKeys,
+  useAdminBillingEntitlements,
+  useAdminBillingPayments,
   useAdminBillingPlans,
+  useAdminBillingSummary,
   useAdminProjectCategories,
-  useMyBillingEntitlements,
 } from '@/hooks/queries';
-import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
+import { formatInrAmount, formatInrFromPaise, paymentStatusTone } from '@/lib/billing';
 import { cn } from '@/lib/cn';
-import { getErrorMessage } from '@/lib/errors';
-import { formatDateTime, fullName } from '@/lib/format';
-import { openRazorpayCheckout } from '@/lib/razorpay';
+import { getErrorMessage, getHttpStatus } from '@/lib/errors';
+import { formatDateTime } from '@/lib/format';
 import { billingService } from '@/services/billing.service';
 import type { BillingPlan, BillingPlanCreate, BillingPlanUpdate } from '@/types/billing';
+
+type TabKey = 'overview' | 'plans' | 'payments' | 'entitlements';
+type PaymentFilter = 'all' | 'paid' | 'created' | 'failed' | 'refunded';
 
 type PlanForm = {
   code: string;
@@ -31,14 +35,23 @@ type PlanForm = {
   is_active: boolean;
 };
 
+const TABS: Array<{ key: TabKey; label: string }> = [
+  { key: 'overview', label: 'Overview' },
+  { key: 'plans', label: 'Plans' },
+  { key: 'payments', label: 'Payments' },
+  { key: 'entitlements', label: 'Entitlements' },
+];
+
+const PAYMENT_FILTERS: PaymentFilter[] = ['all', 'paid', 'created', 'failed', 'refunded'];
+
 const blankForm = (): PlanForm => ({
-  code: 'roads_v1_299',
-  name: 'Roads V1 — 30 Days',
-  description: 'Unlock Road & Bridge SOR version 1 for 30 days. Dummy test plan at ₹299.',
+  code: '',
+  name: '',
+  description: '',
   project_category_id: '',
   unlocks_versions: '1',
   requires_version: '',
-  price_inr: '299',
+  price_inr: '',
   duration_days: '30',
   is_active: true,
 });
@@ -62,25 +75,42 @@ function inrToPaise(value: string): number {
   return Math.round(amount * 100);
 }
 
-function formatInr(paise: number, currency = 'INR'): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 2,
-  }).format(paise / 100);
+function SummaryCard({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string | number;
+  hint?: string;
+}) {
+  return (
+    <article className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+      <p className="text-sm font-semibold text-muted">{label}</p>
+      <p className="mt-2 text-3xl font-extrabold text-navy">{value}</p>
+      {hint ? <p className="mt-2 text-xs font-semibold text-muted">{hint}</p> : null}
+    </article>
+  );
 }
 
 export function BillingAdminPage() {
-  usePageTitle('Billing & Plans');
-  const { user } = useAuth();
+  usePageTitle('Billing');
   const toast = useToast();
   const client = useQueryClient();
+  const [tab, setTab] = useState<TabKey>('overview');
+  const [paymentStatus, setPaymentStatus] = useState<PaymentFilter>('all');
+  const [activeOnly, setActiveOnly] = useState(false);
   const plansQuery = useAdminBillingPlans();
-  const entitlementsQuery = useMyBillingEntitlements();
+  const summaryQuery = useAdminBillingSummary();
+  const paymentsQuery = useAdminBillingPayments({
+    status: paymentStatus === 'all' ? null : paymentStatus,
+  });
+  const allPaymentsQuery = useAdminBillingPayments({});
+  const entitlementsQuery = useAdminBillingEntitlements({ active_only: activeOnly });
+  const allEntitlementsQuery = useAdminBillingEntitlements({});
   const categoriesQuery = useAdminProjectCategories();
   const [form, setForm] = useState<PlanForm>(blankForm());
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();
@@ -90,10 +120,18 @@ export function BillingAdminPage() {
     return map;
   }, [categoriesQuery.data]);
 
+  const purchasedPlanIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const payment of allPaymentsQuery.data ?? []) ids.add(payment.plan_id);
+    for (const entitlement of allEntitlementsQuery.data ?? []) {
+      if (entitlement.is_paid_plan) ids.add(entitlement.plan_id);
+    }
+    return ids;
+  }, [allPaymentsQuery.data, allEntitlementsQuery.data]);
+
   async function refresh() {
     await Promise.all([
-      client.invalidateQueries({ queryKey: queryKeys.adminBillingPlans() }),
-      client.invalidateQueries({ queryKey: queryKeys.myBillingEntitlements }),
+      client.invalidateQueries({ queryKey: ['admin', 'billing'] }),
       client.invalidateQueries({ queryKey: ['billing', 'plans'] }),
     ]);
   }
@@ -104,6 +142,7 @@ export function BillingAdminPage() {
   }
 
   function editPlan(plan: BillingPlan) {
+    setTab('plans');
     setEditingId(plan.id);
     setForm({
       code: plan.code,
@@ -123,13 +162,12 @@ export function BillingAdminPage() {
       const unlocks = parseVersions(form.unlocks_versions);
       if (!unlocks.length) throw new Error('Unlocks versions must include at least one number >= 1');
       const pricePaise = inrToPaise(form.price_inr);
+      if (pricePaise < 100) throw new Error('Paid plans must be at least ₹1');
       const duration = Number(form.duration_days);
       if (!Number.isInteger(duration) || duration < 1) {
         throw new Error('Duration days must be a whole number >= 1');
       }
-      const requires = form.requires_version.trim()
-        ? Number(form.requires_version.trim())
-        : null;
+      const requires = form.requires_version.trim() ? Number(form.requires_version.trim()) : null;
       if (requires != null && (!Number.isInteger(requires) || requires < 1)) {
         throw new Error('Requires version must be a whole number >= 1');
       }
@@ -167,9 +205,10 @@ export function BillingAdminPage() {
       return billingService.adminCreatePlan(input);
     },
     onSuccess: async () => {
+      const wasEditing = Boolean(editingId);
       await refresh();
       resetForm();
-      toast(editingId ? 'Plan updated' : 'Plan created');
+      toast(wasEditing ? 'Plan updated' : 'Plan created');
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -191,406 +230,497 @@ export function BillingAdminPage() {
       await refresh();
       toast(result.message || 'Plan deleted');
     },
-    onError: (error) => toast(getErrorMessage(error), 'error'),
+    onError: (error) => {
+      if (getHttpStatus(error) === 409) {
+        toast(
+          getErrorMessage(error) ||
+            'This plan already has purchases. Deactivate it instead of deleting.',
+          'error',
+        );
+        return;
+      }
+      toast(getErrorMessage(error), 'error');
+    },
   });
 
-  async function buyPlan(plan: BillingPlan) {
-    setPayingPlanId(plan.id);
-    try {
-      const order = await billingService.createOrder({ plan_id: plan.id });
-      await openRazorpayCheckout({
-        order,
-        prefill: {
-          name: fullName(user?.first_name, user?.last_name),
-          email: user?.email || undefined,
-          contact: user?.mobile || undefined,
-        },
-        onSuccess: (response) => {
-          void billingService
-            .verifyPayment({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            })
-            .then(async (result) => {
-              await refresh();
-              toast(result.message || 'Payment verified');
-            })
-            .catch((error) => toast(getErrorMessage(error), 'error'))
-            .finally(() => setPayingPlanId(null));
-        },
-        onDismiss: () => setPayingPlanId(null),
-      });
-    } catch (error) {
-      setPayingPlanId(null);
-      toast(getErrorMessage(error), 'error');
-    }
-  }
-
-  const entitlements = entitlementsQuery.data;
+  const summary = summaryQuery.data;
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-2xl font-extrabold text-navy">Billing & Plans</h1>
+      <h1 className="text-2xl font-extrabold text-navy">Billing dashboard</h1>
       <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-        Create Razorpay-backed plans that unlock SOR versions for a set number of days. Admins can
-        manage plans here and test checkout; users buy eligible plans from the library later.
+        Track Razorpay payments, entitlements, and paid plans. Checkout uses the public key from the
+        backend. The Razorpay secret never appears in this admin UI.
       </p>
 
-      <section className="mt-6 rounded-2xl border border-line bg-white p-5">
-        <h2 className="text-lg font-extrabold text-navy">
-          {editingId ? 'Edit plan' : 'Create plan'}
-        </h2>
-        <form
-          className="mt-4 grid gap-3 md:grid-cols-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            save.mutate();
-          }}
-        >
-          <label className="text-sm font-semibold text-ink">
-            Code
-            <input
-              className={fieldClass}
-              value={form.code}
-              disabled={!!editingId}
-              onChange={(event) => setForm({ ...form, code: event.target.value })}
-              placeholder="roads_v1_299"
-              required={!editingId}
-            />
-            <span className="mt-1 block text-xs font-medium text-muted">
-              Unique slug for the plan (API / DB id). Cannot change after create.
-            </span>
-          </label>
-          <label className="text-sm font-semibold text-ink">
-            Name
-            <input
-              className={fieldClass}
-              value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              placeholder="Roads V1 — 30 Days"
-              required
-            />
-            <span className="mt-1 block text-xs font-medium text-muted">
-              Display title shown to buyers and in Razorpay checkout.
-            </span>
-          </label>
-          <label className="md:col-span-2 text-sm font-semibold text-ink">
-            Description
-            <textarea
-              className="mt-1 min-h-20 w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
-              value={form.description}
-              onChange={(event) => setForm({ ...form, description: event.target.value })}
-              placeholder="Optional plan details shown to buyers"
-            />
-            <span className="mt-1 block text-xs font-medium text-muted">
-              Optional short note about what this plan unlocks.
-            </span>
-          </label>
-          <label className="text-sm font-semibold text-ink">
-            Project category
-            <select
-              className={fieldClass}
-              value={form.project_category_id}
-              disabled={!!editingId}
-              onChange={(event) => setForm({ ...form, project_category_id: event.target.value })}
-            >
-              <option value="">Global / shared</option>
-              {(categoriesQuery.data ?? []).map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block text-xs font-medium text-muted">
-              Which SOR category this unlocks. Pick a category, or Global for shared content.
-            </span>
-          </label>
-          <label className="text-sm font-semibold text-ink">
-            Unlocks versions
-            <input
-              className={fieldClass}
-              value={form.unlocks_versions}
-              onChange={(event) => setForm({ ...form, unlocks_versions: event.target.value })}
-              placeholder="1 or 1, 2"
-              required
-            />
-            <span className="mt-1 block text-xs font-medium text-muted">
-              Data versions the buyer gets (e.g. 1, or 1, 2). Must be integers ≥ 1.
-            </span>
-          </label>
-          <label className="text-sm font-semibold text-ink">
-            Requires version (upgrade only)
-            <input
-              className={fieldClass}
-              value={form.requires_version}
-              onChange={(event) => setForm({ ...form, requires_version: event.target.value })}
-              placeholder="Leave blank for base plan"
-            />
-            <span className="mt-1 block text-xs font-medium text-muted">
-              Leave blank for a base plan. For upgrades, set e.g. 1 so only v1 owners can buy.
-            </span>
-          </label>
-          <label className="text-sm font-semibold text-ink">
-            Price (INR)
-            <input
-              className={fieldClass}
-              type="number"
-              min="0"
-              step="0.01"
-              value={form.price_inr}
-              onChange={(event) => setForm({ ...form, price_inr: event.target.value })}
-              required
-            />
-            <span className="mt-1 block text-xs font-medium text-muted">
-              Buyer amount in rupees. Saved as paise (299 → 29900).
-            </span>
-          </label>
-          <label className="text-sm font-semibold text-ink">
-            Duration (days)
-            <input
-              className={fieldClass}
-              type="number"
-              min="1"
-              max="3650"
-              value={form.duration_days}
-              onChange={(event) => setForm({ ...form, duration_days: event.target.value })}
-              required
-            />
-            <span className="mt-1 block text-xs font-medium text-muted">
-              How many days access lasts after a successful payment.
-            </span>
-          </label>
-          <label className="flex items-center gap-2 text-sm font-semibold text-ink md:col-span-2">
-            <input
-              type="checkbox"
-              checked={form.is_active}
-              onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
-            />
-            Active (visible for purchase when eligible)
-          </label>
-          <div className="flex flex-wrap gap-2 md:col-span-2">
-            <button
-              type="submit"
-              disabled={save.isPending}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
-            >
-              {save.isPending ? <Spinner className="h-4 w-4" /> : null}
-              {editingId ? 'Save plan' : 'Create plan'}
-            </button>
-            {editingId ? (
-              <button
-                type="button"
-                className="inline-flex h-10 items-center justify-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50"
-                onClick={resetForm}
-              >
-                Cancel edit
-              </button>
-            ) : null}
-          </div>
-        </form>
-      </section>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {TABS.map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setTab(item.key)}
+            className={cn(
+              'rounded-full px-4 py-2 text-sm font-semibold',
+              tab === item.key ? 'bg-navy text-white' : 'border border-line bg-white text-ink hover:bg-slate-50',
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
-      <section className="mt-8">
-        <h2 className="text-lg font-extrabold text-navy">All plans</h2>
-        <QueryState
-          isLoading={plansQuery.isLoading}
-          isError={plansQuery.isError}
-          error={plansQuery.error}
-          onRetry={() => void plansQuery.refetch()}
-        >
-          {(plansQuery.data?.length ?? 0) === 0 ? (
-            <p className="mt-3 rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
-              No plans yet. Create the first one above.
-            </p>
-          ) : (
-            <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
-                    <th className="px-4 py-3">Plan</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3">Versions</th>
-                    <th className="px-4 py-3">Price</th>
-                    <th className="px-4 py-3">Duration</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {plansQuery.data?.map((plan) => (
-                    <tr key={plan.id} className="border-b border-line last:border-b-0">
-                      <td className="px-4 py-3">
-                        <p className="font-bold text-navy">{plan.name}</p>
-                        <p className="text-xs text-muted">{plan.code}</p>
-                        {plan.is_upgrade_plan ? (
-                          <Badge tone="brand">Upgrade</Badge>
-                        ) : (
-                          <Badge>Base</Badge>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-muted">
-                        {plan.project_category_id
-                          ? categoryName.get(plan.project_category_id) || plan.project_category_id
-                          : 'Global'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p>Unlocks: {plan.unlocks_versions.join(', ')}</p>
-                        {plan.requires_version != null ? (
-                          <p className="text-xs text-muted">Requires v{plan.requires_version}</p>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-ink">
-                        {formatInr(plan.price_paise, plan.currency)}
-                      </td>
-                      <td className="px-4 py-3 text-muted">{plan.duration_days} days</td>
-                      <td className="px-4 py-3">
-                        <Badge tone={plan.is_active ? 'success' : 'neutral'}>
-                          {plan.is_active ? 'Active' : 'Inactive'}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className="rounded-md border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
-                            onClick={() => editPlan(plan)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-md border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
-                            disabled={toggleActive.isPending}
-                            onClick={() => toggleActive.mutate(plan)}
-                          >
-                            {plan.is_active ? 'Deactivate' : 'Activate'}
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
-                            disabled={remove.isPending}
-                            onClick={() => {
-                              const confirmed = window.confirm(
-                                `Delete plan "${plan.name}"? Plans with payment or entitlement history cannot be deleted; deactivate them instead.`,
-                              );
-                              if (confirmed) remove.mutate(plan.id);
-                            }}
-                          >
-                            Delete
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-md bg-navy px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
-                            disabled={payingPlanId === plan.id || !plan.is_active}
-                            onClick={() => void buyPlan(plan)}
-                          >
-                            {payingPlanId === plan.id ? 'Opening…' : 'Test pay'}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </QueryState>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="text-lg font-extrabold text-navy">My entitlements</h2>
-        <p className="mt-1 text-sm text-muted">
-          Access summary for the signed-in admin account after payments or webhook grants.
-        </p>
-        <QueryState
-          isLoading={entitlementsQuery.isLoading}
-          isError={entitlementsQuery.isError}
-          error={entitlementsQuery.error}
-          onRetry={() => void entitlementsQuery.refetch()}
-        >
-          {entitlements ? (
-            <div className="mt-4 space-y-4">
-              <div className="rounded-2xl border border-line bg-white p-4">
-                <p className="text-sm text-muted">
-                  Role: <span className="font-semibold text-ink">{entitlements.role}</span>
-                  {entitlements.has_full_admin_access ? (
-                    <span className="ml-2 font-semibold text-emerald-700">
-                      · Full admin access
-                    </span>
-                  ) : null}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {Object.keys(entitlements.active_versions_by_category).length === 0 ? (
-                    <p className="text-sm text-muted">No category version unlocks yet.</p>
-                  ) : (
-                    Object.entries(entitlements.active_versions_by_category).map(
-                      ([categoryId, versions]) => (
-                        <span
-                          key={categoryId}
-                          className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-ink"
-                        >
-                          {categoryName.get(categoryId) || categoryId}: v
-                          {versions.join(', v')}
-                        </span>
-                      ),
-                    )
-                  )}
-                </div>
+      {tab === 'overview' ? (
+        <section className="mt-6">
+          <QueryState
+            isLoading={summaryQuery.isLoading}
+            isError={summaryQuery.isError}
+            error={summaryQuery.error}
+            onRetry={() => void summaryQuery.refetch()}
+          >
+            {summary ? (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                <SummaryCard label="Paid payments" value={summary.paid_payments} />
+                <SummaryCard
+                  label="Revenue"
+                  value={formatInrAmount(summary.revenue_inr)}
+                  hint={`${summary.revenue_paise} paise`}
+                />
+                <SummaryCard label="Failed payments" value={summary.failed_payments} />
+                <SummaryCard label="Active entitlements" value={summary.active_entitlements} />
+                <SummaryCard
+                  label="Users with active paid plan"
+                  value={summary.users_with_active_paid_plan}
+                />
               </div>
+            ) : null}
+          </QueryState>
+        </section>
+      ) : null}
 
-              {(entitlements.entitlements?.length ?? 0) === 0 ? (
-                <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
-                  No entitlements on this account yet.
+      {tab === 'plans' ? (
+        <>
+          <section className="mt-6 rounded-2xl border border-line bg-white p-5">
+            <h2 className="text-lg font-extrabold text-navy">
+              {editingId ? 'Edit paid plan' : 'Create paid plan'}
+            </h2>
+            <form
+              className="mt-4 grid gap-3 md:grid-cols-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                save.mutate();
+              }}
+            >
+              <label className="text-sm font-semibold text-ink">
+                Code
+                <input
+                  className={fieldClass}
+                  value={form.code}
+                  disabled={!!editingId}
+                  onChange={(event) => setForm({ ...form, code: event.target.value })}
+                  placeholder="roads_v1_299"
+                  required={!editingId}
+                />
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Name
+                <input
+                  className={fieldClass}
+                  value={form.name}
+                  onChange={(event) => setForm({ ...form, name: event.target.value })}
+                  placeholder="Roads V1 — 30 Days"
+                  required
+                />
+              </label>
+              <label className="text-sm font-semibold text-ink md:col-span-2">
+                Description
+                <textarea
+                  className="mt-1 min-h-20 w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+                  value={form.description}
+                  onChange={(event) => setForm({ ...form, description: event.target.value })}
+                />
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Project category
+                <select
+                  className={fieldClass}
+                  value={form.project_category_id}
+                  disabled={!!editingId}
+                  onChange={(event) => setForm({ ...form, project_category_id: event.target.value })}
+                >
+                  <option value="">Global / shared</option>
+                  {(categoriesQuery.data ?? []).map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Unlocks versions
+                <input
+                  className={fieldClass}
+                  value={form.unlocks_versions}
+                  onChange={(event) => setForm({ ...form, unlocks_versions: event.target.value })}
+                  placeholder="1 or 1, 2"
+                  required
+                />
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Requires version (upgrade only)
+                <input
+                  className={fieldClass}
+                  value={form.requires_version}
+                  onChange={(event) => setForm({ ...form, requires_version: event.target.value })}
+                  placeholder="Leave blank for base plan"
+                />
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Price (INR)
+                <input
+                  className={fieldClass}
+                  type="number"
+                  min="1"
+                  step="0.01"
+                  value={form.price_inr}
+                  onChange={(event) => setForm({ ...form, price_inr: event.target.value })}
+                  required
+                />
+              </label>
+              <label className="text-sm font-semibold text-ink">
+                Duration (days)
+                <input
+                  className={fieldClass}
+                  type="number"
+                  min="1"
+                  max="3650"
+                  value={form.duration_days}
+                  onChange={(event) => setForm({ ...form, duration_days: event.target.value })}
+                  required
+                />
+              </label>
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink md:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={form.is_active}
+                  onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
+                />
+                Active (visible for purchase when eligible)
+              </label>
+              <div className="flex flex-wrap gap-2 md:col-span-2">
+                <button
+                  type="submit"
+                  disabled={save.isPending}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
+                >
+                  {save.isPending ? <Spinner className="h-4 w-4" /> : null}
+                  {editingId ? 'Save plan' : 'Create plan'}
+                </button>
+                {editingId ? (
+                  <button
+                    type="button"
+                    className="inline-flex h-10 items-center justify-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50"
+                    onClick={resetForm}
+                  >
+                    Cancel edit
+                  </button>
+                ) : null}
+              </div>
+            </form>
+          </section>
+
+          <section className="mt-8">
+            <h2 className="text-lg font-extrabold text-navy">All plans</h2>
+            <QueryState
+              isLoading={plansQuery.isLoading}
+              isError={plansQuery.isError}
+              error={plansQuery.error}
+              onRetry={() => void plansQuery.refetch()}
+            >
+              {(plansQuery.data?.length ?? 0) === 0 ? (
+                <p className="mt-3 rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
+                  No plans yet. Create the first paid plan above.
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white">
                   <table className="min-w-full text-sm">
                     <thead>
                       <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
-                        <th className="px-4 py-3">Plan / versions</th>
-                        <th className="px-4 py-3">Window</th>
+                        <th className="px-4 py-3">Plan</th>
+                        <th className="px-4 py-3">Category</th>
+                        <th className="px-4 py-3">Versions</th>
+                        <th className="px-4 py-3">Price</th>
+                        <th className="px-4 py-3">Duration</th>
                         <th className="px-4 py-3">Status</th>
+                        <th className="px-4 py-3">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {entitlements.entitlements.map((item) => (
-                        <tr key={item.id} className="border-b border-line last:border-b-0">
-                          <td className="px-4 py-3">
-                            <p className="font-semibold text-ink">
-                              Versions: {item.unlocked_versions.join(', ')}
-                            </p>
-                            <p className="text-xs text-muted">
-                              {item.project_category_id
-                                ? categoryName.get(item.project_category_id) ||
-                                  item.project_category_id
+                      {plansQuery.data?.map((plan) => {
+                        const hasPurchases = purchasedPlanIds.has(plan.id);
+                        const lockedDefault = Boolean(plan.is_default) || plan.price_paise === 0;
+                        return (
+                          <tr key={plan.id} className="border-b border-line last:border-b-0">
+                            <td className="px-4 py-3">
+                              <p className="font-bold text-navy">{plan.name}</p>
+                              <p className="text-xs text-muted">{plan.code}</p>
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {plan.is_default ? <Badge>Default / free</Badge> : null}
+                                {plan.is_upgrade_plan ? (
+                                  <Badge tone="brand">Upgrade</Badge>
+                                ) : (
+                                  <Badge>Base</Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 text-muted">
+                              {plan.project_category_id
+                                ? categoryName.get(plan.project_category_id) ||
+                                  plan.project_category_id
                                 : 'Global'}
-                            </p>
-                          </td>
-                          <td className="px-4 py-3 text-muted">
-                            {formatDateTime(item.starts_at)} → {formatDateTime(item.expires_at)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={cn(
-                                'text-sm font-bold',
-                                item.is_currently_active ? 'text-emerald-600' : 'text-muted',
-                              )}
-                            >
-                              {item.status}
-                              {item.is_currently_active ? ' · active' : ''}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                            <td className="px-4 py-3">
+                              <p>Unlocks: {plan.unlocks_versions.join(', ')}</p>
+                              {plan.requires_version != null ? (
+                                <p className="text-xs text-muted">Requires v{plan.requires_version}</p>
+                              ) : null}
+                            </td>
+                            <td className="px-4 py-3 font-semibold text-ink">
+                              {formatInrFromPaise(plan.price_paise, plan.currency)}
+                            </td>
+                            <td className="px-4 py-3 text-muted">{plan.duration_days} days</td>
+                            <td className="px-4 py-3">
+                              <Badge tone={plan.is_active ? 'success' : 'neutral'}>
+                                {plan.is_active ? 'Active' : 'Inactive'}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap gap-2">
+                                {lockedDefault ? (
+                                  <span className="text-xs font-semibold text-muted">
+                                    Included for every user
+                                  </span>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="rounded-md border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
+                                      onClick={() => editPlan(plan)}
+                                    >
+                                      Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="rounded-md border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
+                                      disabled={toggleActive.isPending}
+                                      onClick={() => toggleActive.mutate(plan)}
+                                    >
+                                      {plan.is_active ? 'Deactivate' : 'Activate'}
+                                    </button>
+                                    {hasPurchases ? (
+                                      <span className="self-center text-xs font-semibold text-muted">
+                                        Has purchases — deactivate instead of delete
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
+                                        disabled={remove.isPending}
+                                        onClick={() => {
+                                          const confirmed = window.confirm(
+                                            `Delete plan "${plan.name}"? Plans with purchases cannot be deleted.`,
+                                          );
+                                          if (confirmed) remove.mutate(plan.id);
+                                        }}
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
               )}
+            </QueryState>
+          </section>
+        </>
+      ) : null}
+
+      {tab === 'payments' ? (
+        <section className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-navy">Payments</h2>
+            <div className="flex flex-wrap gap-2">
+              {PAYMENT_FILTERS.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setPaymentStatus(status)}
+                  className={cn(
+                    'rounded-full px-3 py-1.5 text-xs font-semibold capitalize',
+                    paymentStatus === status
+                      ? 'bg-navy text-white'
+                      : 'border border-line bg-white text-ink hover:bg-slate-50',
+                  )}
+                >
+                  {status}
+                </button>
+              ))}
             </div>
-          ) : null}
-        </QueryState>
-      </section>
+          </div>
+          <QueryState
+            isLoading={paymentsQuery.isLoading}
+            isError={paymentsQuery.isError}
+            error={paymentsQuery.error}
+            onRetry={() => void paymentsQuery.refetch()}
+          >
+            {(paymentsQuery.data?.length ?? 0) === 0 ? (
+              <p className="mt-4 rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
+                No payments match this filter.
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                      <th className="px-4 py-3">User</th>
+                      <th className="px-4 py-3">Plan</th>
+                      <th className="px-4 py-3">Amount</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Plan active</th>
+                      <th className="px-4 py-3">Expiry</th>
+                      <th className="px-4 py-3">Razorpay</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paymentsQuery.data?.map((payment) => (
+                      <tr key={payment.id} className="border-b border-line last:border-b-0">
+                        <td className="px-4 py-3">
+                          <Link
+                            to={`/admin/billing/users/${payment.user_id}`}
+                            className="font-semibold text-navy hover:underline"
+                          >
+                            {payment.user_name || 'User'}
+                          </Link>
+                          <p className="text-xs text-muted">{payment.user_email || payment.user_id}</p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Link
+                            to={`/admin/billing/payments/${payment.id}`}
+                            className="font-semibold text-ink hover:underline"
+                          >
+                            {payment.plan_name || payment.plan_code || 'Plan'}
+                          </Link>
+                        </td>
+                        <td className="px-4 py-3 font-semibold">
+                          {formatInrFromPaise(payment.amount_paise, payment.currency)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge tone={paymentStatusTone(payment.status)}>{payment.status}</Badge>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge tone={payment.is_plan_active ? 'success' : 'neutral'}>
+                            {payment.is_plan_active ? 'Yes' : 'No'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-muted">
+                          {formatDateTime(payment.entitlement_expires_at)}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-muted">
+                          <p>Order: {payment.razorpay_order_id}</p>
+                          <p>Payment: {payment.razorpay_payment_id || '—'}</p>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </QueryState>
+        </section>
+      ) : null}
+
+      {tab === 'entitlements' ? (
+        <section className="mt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-navy">Entitlements</h2>
+            <label className="inline-flex items-center gap-2 text-sm font-semibold text-ink">
+              <input
+                type="checkbox"
+                checked={activeOnly}
+                onChange={(event) => setActiveOnly(event.target.checked)}
+              />
+              Active only
+            </label>
+          </div>
+          <QueryState
+            isLoading={entitlementsQuery.isLoading}
+            isError={entitlementsQuery.isError}
+            error={entitlementsQuery.error}
+            onRetry={() => void entitlementsQuery.refetch()}
+          >
+            {(entitlementsQuery.data?.length ?? 0) === 0 ? (
+              <p className="mt-4 rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
+                No entitlements match this filter.
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                      <th className="px-4 py-3">User</th>
+                      <th className="px-4 py-3">Plan</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">Active</th>
+                      <th className="px-4 py-3">Versions</th>
+                      <th className="px-4 py-3">Starts</th>
+                      <th className="px-4 py-3">Expires</th>
+                      <th className="px-4 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entitlementsQuery.data?.map((item) => (
+                      <tr key={item.id} className="border-b border-line last:border-b-0">
+                        <td className="px-4 py-3">
+                          <Link
+                            to={`/admin/billing/users/${item.user_id}`}
+                            className="font-semibold text-navy hover:underline"
+                          >
+                            {item.user_name || 'User'}
+                          </Link>
+                          <p className="text-xs text-muted">{item.user_email || item.user_id}</p>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-ink">
+                          {item.plan_name || item.plan_code || 'Plan'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge tone={item.is_paid_plan ? 'brand' : 'neutral'}>
+                            {item.is_paid_plan ? 'Paid' : 'Default / free'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge tone={item.is_currently_active ? 'success' : 'neutral'}>
+                            {item.is_currently_active ? 'Yes' : 'No'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3">{item.unlocked_versions.join(', ')}</td>
+                        <td className="px-4 py-3 text-muted">{formatDateTime(item.starts_at)}</td>
+                        <td className="px-4 py-3 text-muted">{formatDateTime(item.expires_at)}</td>
+                        <td className="px-4 py-3">{item.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </QueryState>
+        </section>
+      ) : null}
     </div>
   );
 }

@@ -42,6 +42,7 @@ const optionalAuthPaths = [
   '/api/v1/user/circular-categories',
   '/api/v1/user/circular-issuers',
   '/api/v1/user/billing/plans',
+  '/api/v1/user/billing/checkout-config',
 ];
 
 function isPublicAuth(url?: string): boolean {

@@ -19,6 +19,8 @@ import { UsersAdminPage } from '@/pages/admin/UsersAdminPage';
 import { RolesPermissionsAdminPage } from '@/pages/admin/RolesPermissionsAdminPage';
 import { ChangeRequestsAdminPage } from '@/pages/admin/ChangeRequestsAdminPage';
 import { BillingAdminPage } from '@/pages/admin/BillingAdminPage';
+import { BillingPaymentDetailPage } from '@/pages/admin/BillingPaymentDetailPage';
+import { BillingUserDetailPage } from '@/pages/admin/BillingUserDetailPage';
 import { QuizAdminPage } from '@/pages/admin/QuizAdminPage';
 import { TestMaterialsAdminPage } from '@/pages/admin/TestMaterialsAdminPage';
 import { TestOnAdminPage } from '@/pages/admin/TestOnAdminPage';
@@ -38,6 +40,7 @@ import { LabsPage } from '@/pages/labs/LabsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { QuizPage } from '@/pages/quiz/QuizPage';
 import { SearchPage } from '@/pages/search/SearchPage';
+import { BillingPage } from '@/pages/billing/BillingPage';
 import { PlansPage } from '@/pages/billing/PlansPage';
 import { AcceptanceCriteriaPage } from '@/pages/tests/AcceptanceCriteriaPage';
 import { MasterTestsPage } from '@/pages/tests/MasterTestsPage';
@@ -101,7 +104,10 @@ export const router = createBrowserRouter([
           { path: 'auth/google/callback', element: <GoogleCallbackPage /> },
           {
             element: <RequireAuth />,
-            children: [{ path: 'account', element: <ProfilePage /> }],
+            children: [
+              { path: 'account', element: <ProfilePage /> },
+              { path: 'billing', element: <BillingPage /> },
+            ],
           },
           { path: '*', element: <NotFoundPage /> },
         ],
@@ -119,6 +125,8 @@ export const router = createBrowserRouter([
               { path: 'roles', element: <RolesPermissionsAdminPage /> },
               { path: 'reviews', element: <ChangeRequestsAdminPage /> },
               { path: 'billing', element: <BillingAdminPage /> },
+              { path: 'billing/users/:userId', element: <BillingUserDetailPage /> },
+              { path: 'billing/payments/:paymentId', element: <BillingPaymentDetailPage /> },
               { path: 'feedback', element: <FeedbackAdminPage /> },
               { path: 'contact-messages', element: <ContactMessagesAdminPage /> },
               { path: 'project-categories', element: <ProjectCategoriesAdminPage /> },

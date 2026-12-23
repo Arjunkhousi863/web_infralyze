@@ -6,6 +6,7 @@ const tones = {
   brand: 'bg-blue-50 text-brand',
   success: 'bg-emerald-50 text-emerald-700',
   warning: 'bg-amber-50 text-amber-800',
+  danger: 'bg-rose-50 text-rose-700',
 };
 
 export function Badge({

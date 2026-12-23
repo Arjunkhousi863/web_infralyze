@@ -31,6 +31,7 @@ import { analyticsService } from '@/services/analytics.service';
 import type { ChangeRequestListParams } from '@/types/change-requests';
 import type { AdminUserListParams } from '@/types/content';
 import type { LabListParams } from '@/types/content';
+import type { AdminEntitlementListParams, AdminPaymentListParams } from '@/types/billing';
 
 export const queryKeys = {
   home: ['home'] as const,
@@ -98,9 +99,19 @@ export const queryKeys = {
     ] as const,
   adminBillingPlans: (projectCategoryId = '') =>
     ['admin', 'billing', 'plans', projectCategoryId] as const,
+  adminBillingSummary: ['admin', 'billing', 'summary'] as const,
+  adminBillingPayments: (status = '', userId = '', planId = '') =>
+    ['admin', 'billing', 'payments', status, userId, planId] as const,
+  adminBillingPayment: (paymentId: string) =>
+    ['admin', 'billing', 'payment', paymentId] as const,
+  adminBillingEntitlements: (activeOnly = false, userId = '', planId = '') =>
+    ['admin', 'billing', 'entitlements', activeOnly ? 'active' : 'all', userId, planId] as const,
+  adminUserBilling: (userId: string) => ['admin', 'billing', 'user', userId] as const,
   billingPlans: (projectCategoryId = '') =>
     ['billing', 'plans', projectCategoryId] as const,
+  billingCheckoutConfig: ['billing', 'checkout-config'] as const,
   myBillingEntitlements: ['billing', 'me', 'entitlements'] as const,
+  myBillingPayments: ['billing', 'me', 'payments'] as const,
   analyticsDashboard: ['admin', 'analytics', 'dashboard'] as const,
   analyticsContent: ['admin', 'analytics', 'content'] as const,
   analyticsUserActivity: (days: number) =>
@@ -370,6 +381,70 @@ export function useMyBillingEntitlements(enabled = true) {
     queryKey: queryKeys.myBillingEntitlements,
     queryFn: () => billingService.myEntitlements(),
     enabled,
+  });
+}
+
+export function useBillingCheckoutConfig(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.billingCheckoutConfig,
+    queryFn: () => billingService.checkoutConfig(),
+    enabled,
+  });
+}
+
+export function useMyBillingPayments(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.myBillingPayments,
+    queryFn: () => billingService.myPayments(),
+    enabled,
+  });
+}
+
+export function useAdminBillingSummary(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminBillingSummary,
+    queryFn: () => billingService.adminSummary(),
+    enabled,
+  });
+}
+
+export function useAdminBillingPayments(params: AdminPaymentListParams = {}, enabled = true) {
+  const status = params.status || '';
+  const userId = params.user_id || '';
+  const planId = params.plan_id || '';
+  return useQuery({
+    queryKey: queryKeys.adminBillingPayments(status, userId, planId),
+    queryFn: () => billingService.adminListPayments(params),
+    enabled,
+  });
+}
+
+export function useAdminBillingPayment(paymentId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminBillingPayment(paymentId),
+    queryFn: () => billingService.adminGetPayment(paymentId),
+    enabled: enabled && Boolean(paymentId),
+  });
+}
+
+export function useAdminBillingEntitlements(
+  params: AdminEntitlementListParams = {},
+  enabled = true,
+) {
+  const userId = params.user_id || '';
+  const planId = params.plan_id || '';
+  return useQuery({
+    queryKey: queryKeys.adminBillingEntitlements(Boolean(params.active_only), userId, planId),
+    queryFn: () => billingService.adminListEntitlements(params),
+    enabled,
+  });
+}
+
+export function useAdminUserBilling(userId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminUserBilling(userId),
+    queryFn: () => billingService.adminUserBilling(userId),
+    enabled: enabled && Boolean(userId),
   });
 }
 

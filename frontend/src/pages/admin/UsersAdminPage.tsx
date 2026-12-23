@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { KeyRound, MoreVertical, Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Copyable } from '@/components/ui/copyable';
 import { QueryState } from '@/components/ui/query-state';
 import { useAdminUsers } from '@/hooks/queries';
@@ -399,6 +400,13 @@ export function UsersAdminPage() {
                                   <KeyRound size={15} />
                                   Reset password
                                 </button>
+                                <Link
+                                  to={`/admin/billing/users/${item.id}`}
+                                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-slate-50"
+                                  onClick={() => setMenuId(null)}
+                                >
+                                  Billing
+                                </Link>
                                 <button
                                   type="button"
                                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50"

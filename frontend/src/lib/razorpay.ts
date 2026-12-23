@@ -1,9 +1,23 @@
 import type { CreateOrderResponse } from '@/types/billing';
 
-type RazorpaySuccessResponse = {
+export type RazorpaySuccessResponse = {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
+};
+
+export type RazorpayFailureResponse = {
+  error?: {
+    code?: string;
+    description?: string;
+    source?: string;
+    step?: string;
+    reason?: string;
+    metadata?: {
+      order_id?: string;
+      payment_id?: string;
+    };
+  };
 };
 
 type RazorpayOptions = {
@@ -29,6 +43,7 @@ type RazorpayOptions = {
 
 type RazorpayInstance = {
   open: () => void;
+  on: (event: 'payment.failed', handler: (response: RazorpayFailureResponse) => void) => void;
 };
 
 type RazorpayConstructor = new (options: RazorpayOptions) => RazorpayInstance;
@@ -71,28 +86,48 @@ function loadCheckoutScript(): Promise<RazorpayConstructor> {
   return checkoutPromise;
 }
 
+export async function loadRazorpayCheckout(): Promise<void> {
+  await loadCheckoutScript();
+}
+
 export async function openRazorpayCheckout(input: {
   order: CreateOrderResponse;
+  keyId?: string;
   prefill?: RazorpayOptions['prefill'];
-  onSuccess: (response: RazorpaySuccessResponse) => void;
-  onDismiss?: () => void;
+  onSuccess: (response: RazorpaySuccessResponse) => void | Promise<void>;
+  onDismiss?: () => void | Promise<void>;
+  onFailed?: (response: RazorpayFailureResponse) => void | Promise<void>;
 }): Promise<void> {
   const Razorpay = await loadCheckoutScript();
+  let succeeded = false;
+
   const checkout = new Razorpay({
-    key: input.order.razorpay_key_id,
+    key: input.order.razorpay_key_id || input.keyId || '',
     amount: input.order.amount_paise,
     currency: input.order.currency || 'INR',
     name: 'Infralyze',
     description: input.order.plan_name,
     order_id: input.order.razorpay_order_id,
     prefill: input.prefill,
-    handler: input.onSuccess,
+    handler: (response) => {
+      succeeded = true;
+      void input.onSuccess(response);
+    },
     modal: {
-      ondismiss: input.onDismiss,
+      ondismiss: () => {
+        if (succeeded) return;
+        void input.onDismiss?.();
+      },
     },
     theme: {
       color: '#0b1b4a',
     },
   });
+
+  checkout.on('payment.failed', (response) => {
+    if (succeeded) return;
+    void input.onFailed?.(response);
+  });
+
   checkout.open();
 }

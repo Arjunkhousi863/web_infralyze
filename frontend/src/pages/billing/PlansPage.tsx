@@ -1,29 +1,31 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Lock, Sparkles } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Container, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
-import { queryKeys, useBillingPlans, useProjectCategories } from '@/hooks/queries';
+import {
+  queryKeys,
+  useBillingCheckoutConfig,
+  useBillingPlans,
+  useProjectCategories,
+} from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
+import {
+  checkoutErrorMessage,
+  formatInrFromPaise,
+  isFreeOrDefaultPlan,
+  shouldSendToLogin,
+} from '@/lib/billing';
 import { cn } from '@/lib/cn';
-import { getErrorMessage } from '@/lib/errors';
 import { fullName } from '@/lib/format';
-import { openRazorpayCheckout } from '@/lib/razorpay';
+import { loadRazorpayCheckout, openRazorpayCheckout } from '@/lib/razorpay';
 import { billingService } from '@/services/billing.service';
 import type { BillingPlan } from '@/types/billing';
-
-function formatInr(paise: number, currency = 'INR'): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(paise / 100);
-}
 
 function planStatus(plan: BillingPlan): 'owned' | 'eligible' | 'locked' {
   if (plan.already_owned) return 'owned';
@@ -39,8 +41,12 @@ export function PlansPage() {
   const client = useQueryClient();
   const signedIn = status === 'authenticated';
   const plansQuery = useBillingPlans(null, status !== 'loading', signedIn);
+  const checkoutQuery = useBillingCheckoutConfig(status !== 'loading');
   const categoriesQuery = useProjectCategories();
   const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const successHandled = useRef(false);
+  const failureRecorded = useRef(false);
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();
@@ -51,49 +57,144 @@ export function PlansPage() {
   }, [categoriesQuery.data]);
 
   const plans = useMemo(() => {
-    const rows = [...(plansQuery.data ?? [])];
+    const rows = [...(plansQuery.data ?? [])].filter((plan) => !isFreeOrDefaultPlan(plan));
     rows.sort((a, b) => a.price_paise - b.price_paise || a.name.localeCompare(b.name));
     return rows;
   }, [plansQuery.data]);
 
-  async function refresh() {
-    await client.invalidateQueries({ queryKey: queryKeys.billingPlans() });
+  useEffect(() => {
+    void loadRazorpayCheckout().catch(() => {
+      setNotice('Razorpay checkout could not load. Refresh the page and try again.');
+    });
+  }, []);
+
+  function sendToLogin() {
+    navigate(`/login?next=${encodeURIComponent('/plans')}`);
+  }
+
+  async function refreshAccess() {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.billingPlans() }),
+      client.invalidateQueries({ queryKey: queryKeys.myBillingEntitlements }),
+      client.invalidateQueries({ queryKey: queryKeys.myBillingPayments }),
+    ]);
+    await client.fetchQuery({
+      queryKey: queryKeys.myBillingEntitlements,
+      queryFn: () => billingService.myEntitlements(),
+    });
+  }
+
+  async function recordFailed(orderId: string, reason: string) {
+    if (successHandled.current) return;
+    try {
+      await billingService.markPaymentFailed({
+        razorpay_order_id: orderId,
+        reason,
+      });
+    } catch (error) {
+      if (shouldSendToLogin(error)) {
+        sendToLogin();
+        return;
+      }
+    }
   }
 
   async function buyPlan(plan: BillingPlan) {
     if (!signedIn) {
-      navigate(`/login?next=${encodeURIComponent('/plans')}`);
+      sendToLogin();
       return;
     }
+    if (plan.already_owned) return;
+    if (plan.user_eligible === false) {
+      setNotice(
+        plan.requires_version != null
+          ? `This upgrade is locked until version ${plan.requires_version} is active.`
+          : 'This upgrade is locked until the required version is active.',
+      );
+      return;
+    }
+
+    setNotice(null);
     setPayingPlanId(plan.id);
+    successHandled.current = false;
+    failureRecorded.current = false;
+    let orderId: string | null = null;
+
     try {
       const order = await billingService.createOrder({ plan_id: plan.id });
+      orderId = order.razorpay_order_id;
+      const keyId = order.razorpay_key_id || checkoutQuery.data?.razorpay_key_id;
+      if (!keyId) {
+        throw new Error('Razorpay public key is missing. Try again in a moment.');
+      }
+
       await openRazorpayCheckout({
-        order,
+        order: { ...order, razorpay_key_id: keyId },
+        keyId,
         prefill: {
           name: fullName(user?.first_name, user?.last_name),
           email: user?.email || undefined,
           contact: user?.mobile || undefined,
         },
-        onSuccess: (response) => {
-          void billingService
-            .verifyPayment({
+        onSuccess: async (response) => {
+          successHandled.current = true;
+          try {
+            await billingService.verifyPayment({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
-            })
-            .then(async (result) => {
-              await refresh();
-              toast(result.message || 'Payment successful. Access unlocked.');
-            })
-            .catch((error) => toast(getErrorMessage(error), 'error'))
-            .finally(() => setPayingPlanId(null));
+            });
+            await refreshAccess();
+            toast('Payment verified. Your plan is now active.');
+            setNotice(null);
+          } catch (error) {
+            if (shouldSendToLogin(error)) {
+              sendToLogin();
+              return;
+            }
+            const message = checkoutErrorMessage(error, 'verify');
+            setNotice(message);
+            toast(message, 'error');
+          } finally {
+            setPayingPlanId(null);
+          }
         },
-        onDismiss: () => setPayingPlanId(null),
+        onFailed: async (response) => {
+          if (successHandled.current) return;
+          const description =
+            response.error?.description?.trim() ||
+            response.error?.reason?.trim() ||
+            'Payment failed';
+          failureRecorded.current = true;
+          await recordFailed(order.razorpay_order_id, description);
+          setNotice(description);
+          toast(description, 'error');
+        },
+        onDismiss: async () => {
+          if (successHandled.current) {
+            setPayingPlanId(null);
+            return;
+          }
+          if (!failureRecorded.current) {
+            await recordFailed(order.razorpay_order_id, 'Checkout closed by user');
+            setNotice('Payment cancelled');
+            toast('Payment cancelled', 'error');
+          }
+          setPayingPlanId(null);
+        },
       });
     } catch (error) {
       setPayingPlanId(null);
-      toast(getErrorMessage(error), 'error');
+      if (orderId && !successHandled.current) {
+        await recordFailed(orderId, 'Checkout could not be opened');
+      }
+      if (shouldSendToLogin(error)) {
+        sendToLogin();
+        return;
+      }
+      const message = checkoutErrorMessage(error, 'order');
+      setNotice(message);
+      toast(message, 'error');
     }
   }
 
@@ -124,6 +225,30 @@ export function PlansPage() {
                   Log in
                 </Link>
               </div>
+            ) : (
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm">
+                <span className="text-ink">
+                  After payment, access unlocks only when verification succeeds.
+                </span>
+                <Link
+                  to="/billing"
+                  className="inline-flex h-9 items-center justify-center rounded-full border border-line px-4 text-sm font-semibold text-navy hover:bg-slate-50"
+                >
+                  My Plan
+                </Link>
+              </div>
+            )}
+
+            {notice ? (
+              <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+                {notice}
+              </div>
+            ) : null}
+
+            {checkoutQuery.isError ? (
+              <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                Checkout is unavailable right now. {checkoutErrorMessage(checkoutQuery.error, 'load')}
+              </div>
             ) : null}
 
             <QueryState
@@ -134,7 +259,7 @@ export function PlansPage() {
             >
               {plans.length === 0 ? (
                 <p className="rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
-                  No plans are available right now. Check back after an admin publishes one.
+                  No paid plans are available right now. Check back after an admin publishes one.
                 </p>
               ) : (
                 <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -153,8 +278,8 @@ export function PlansPage() {
                           <Badge tone={plan.is_upgrade_plan ? 'brand' : 'neutral'}>
                             {plan.is_upgrade_plan ? 'Upgrade' : 'Base plan'}
                           </Badge>
-                          {state === 'owned' ? <Badge tone="success">Owned</Badge> : null}
-                          {state === 'locked' ? <Badge tone="warning">Not eligible</Badge> : null}
+                          {state === 'owned' ? <Badge tone="success">Active</Badge> : null}
+                          {state === 'locked' ? <Badge tone="warning">Locked</Badge> : null}
                         </div>
 
                         <h2 className="mt-3 text-xl font-extrabold text-navy">{plan.name}</h2>
@@ -168,7 +293,7 @@ export function PlansPage() {
                         ) : null}
 
                         <p className="mt-5 text-3xl font-extrabold text-navy">
-                          {formatInr(plan.price_paise, plan.currency)}
+                          {formatInrFromPaise(plan.price_paise, plan.currency)}
                         </p>
                         <p className="mt-1 text-sm text-muted">{plan.duration_days} days access</p>
 
@@ -198,25 +323,25 @@ export function PlansPage() {
                               disabled
                               className="inline-flex h-11 w-full items-center justify-center rounded-full bg-emerald-50 text-sm font-semibold text-emerald-700"
                             >
-                              Already unlocked
+                              Plan active
                             </button>
                           ) : state === 'locked' ? (
                             <button
                               type="button"
                               disabled
-                              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-slate-100 text-sm font-semibold text-muted"
+                              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-slate-100 px-3 text-center text-sm font-semibold text-muted"
                             >
-                              Unlock prerequisite first
+                              Locked until version {plan.requires_version ?? 'required'} is active
                             </button>
                           ) : (
                             <button
                               type="button"
-                              disabled={paying}
+                              disabled={paying || payingPlanId != null}
                               onClick={() => void buyPlan(plan)}
                               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-navy text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
                             >
                               {paying ? <Spinner className="h-4 w-4" /> : null}
-                              {paying ? 'Opening checkout…' : 'Buy with Razorpay'}
+                              {paying ? 'Opening checkout…' : signedIn ? 'Pay' : 'Log in to pay'}
                             </button>
                           )}
                         </div>

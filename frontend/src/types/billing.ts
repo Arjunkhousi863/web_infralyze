@@ -11,6 +11,7 @@ export type BillingPlan = {
   currency: string;
   duration_days: number;
   is_active: boolean;
+  is_default?: boolean;
   is_upgrade_plan: boolean;
   user_eligible?: boolean | null;
   already_owned?: boolean | null;
@@ -45,6 +46,12 @@ export type BillingPlanDeleteResponse = {
   id: string;
 };
 
+export type CheckoutConfig = {
+  razorpay_key_id: string;
+  currency: string;
+  min_amount_paise: number;
+};
+
 export type CreateOrderRequest = {
   plan_id: string;
 };
@@ -52,8 +59,10 @@ export type CreateOrderRequest = {
 export type CreateOrderResponse = {
   payment_id: string;
   razorpay_order_id: string;
+  order_id: string;
   razorpay_key_id: string;
   amount_paise: number;
+  amount: number;
   currency: string;
   plan_id: string;
   plan_name: string;
@@ -64,6 +73,17 @@ export type VerifyPaymentRequest = {
   razorpay_order_id: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
+};
+
+export type PaymentFailedRequest = {
+  razorpay_order_id: string;
+  reason?: string | null;
+};
+
+export type PaymentFailedResponse = {
+  message: string;
+  payment_id: string;
+  status: string;
 };
 
 export type BillingEntitlement = {
@@ -92,4 +112,92 @@ export type UserAccessSummary = {
   has_full_admin_access: boolean;
   active_versions_by_category: Record<string, number[]>;
   entitlements: BillingEntitlement[];
+};
+
+export type PaymentStatus = 'created' | 'paid' | 'failed' | 'refunded' | string;
+
+export type UserPayment = {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  plan_code?: string | null;
+  plan_name?: string | null;
+  duration_days?: number | null;
+  razorpay_order_id: string;
+  razorpay_payment_id?: string | null;
+  amount_paise: number;
+  amount_inr: number;
+  currency: string;
+  status: PaymentStatus;
+  failure_reason?: string | null;
+  created_at: string;
+  paid_at?: string | null;
+  entitlement_id?: string | null;
+  entitlement_status?: string | null;
+  entitlement_starts_at?: string | null;
+  entitlement_expires_at?: string | null;
+  is_plan_active: boolean;
+};
+
+export type AdminBillingSummary = {
+  total_payments: number;
+  created_payments: number;
+  paid_payments: number;
+  failed_payments: number;
+  refunded_payments: number;
+  revenue_paise: number;
+  revenue_inr: number;
+  active_entitlements: number;
+  expired_entitlements: number;
+  revoked_entitlements: number;
+  users_with_active_paid_plan: number;
+  users_with_active_plan: number;
+};
+
+export type AdminPayment = UserPayment & {
+  user_email?: string | null;
+  user_name?: string | null;
+  user_mobile?: string | null;
+  user_role?: string | null;
+};
+
+export type AdminEntitlement = BillingEntitlement & {
+  plan_code?: string | null;
+  plan_name?: string | null;
+  duration_days?: number | null;
+  user_email?: string | null;
+  user_name?: string | null;
+  user_mobile?: string | null;
+  user_role?: string | null;
+  is_paid_plan: boolean;
+};
+
+export type AdminUserBilling = {
+  user_id: string;
+  user_email?: string | null;
+  user_name?: string | null;
+  user_mobile?: string | null;
+  user_role?: string | null;
+  has_active_paid_plan: boolean;
+  has_active_default_plan: boolean;
+  active_versions_by_category: Record<string, number[]>;
+  payments: AdminPayment[];
+  entitlements: AdminEntitlement[];
+};
+
+export type AdminPaymentListParams = {
+  status?: string | null;
+  user_id?: string | null;
+  plan_id?: string | null;
+  limit?: number;
+  offset?: number;
+};
+
+export type AdminEntitlementListParams = {
+  user_id?: string | null;
+  plan_id?: string | null;
+  status?: string | null;
+  active_only?: boolean;
+  limit?: number;
+  offset?: number;
 };

@@ -1,8 +1,8 @@
-import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { FullPageSpinner } from '@/components/ui/spinner';
 import { useAuth } from '@/hooks/use-auth';
-import { isAdmin } from '@/lib/roles';
+import { destinationFor, isAdmin } from '@/lib/roles';
 
 export function RequireAuth() {
   const { status } = useAuth();
@@ -16,9 +16,10 @@ export function RequireAuth() {
 
 export function GuestOnly() {
   const { status, user } = useAuth();
+  const [params] = useSearchParams();
   if (status === 'loading') return <FullPageSpinner />;
   if (status === 'authenticated') {
-    return <Navigate to={isAdmin(user?.role) ? '/admin' : '/'} replace />;
+    return <Navigate to={destinationFor(user?.role, params.get('next'))} replace />;
   }
   return <Outlet />;
 }
