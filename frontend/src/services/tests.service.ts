@@ -1,14 +1,36 @@
 import axios from 'axios';
 import { readCriteria } from '@/lib/criteria-document';
 import { authHttp } from '@/lib/http';
+import { chapterItemTestsService } from '@/services/chapter-item-tests.service';
+import { chapterItemsService } from '@/services/chapter-items.service';
 import type {
   AcceptanceCriterion,
   AcceptanceCriterionInput,
+  ChapterItem,
+  ChapterItemMaterialTest,
   MasterTest,
   MasterTestInput,
   TestLookup,
   TestMaterial,
 } from '@/types/content';
+
+function normalizeName(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function itemUsesMaterial(item: ChapterItem, material: string) {
+  const needle = normalizeName(material);
+  if (!needle) return false;
+  if ((item.material ?? []).some((name) => normalizeName(name) === needle)) return true;
+  return (item.tests ?? []).some((test) => {
+    if (normalizeName(test.group_value ?? '') === needle) return true;
+    return (test.test_material ?? []).some((name) => normalizeName(name) === needle);
+  });
+}
+
+function richerText(current?: string | null, next?: string | null) {
+  return current?.trim() ? current : next?.trim() ? next : current ?? next ?? null;
+}
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
@@ -192,19 +214,95 @@ export const testsService = {
       '/api/v1/construction-operations/admin',
     );
   },
-  async listTests(admin: boolean): Promise<MasterTest[]> {
+  async listTests(admin: boolean, testMaterial?: string): Promise<MasterTest[]> {
     const path = admin ? '/api/v1/tests/admin' : '/api/v1/user/tests';
     const items: MasterTest[] = [];
     const limit = 500;
     let offset = 0;
     for (;;) {
-      const { data } = await authHttp.get<unknown>(path, { params: { limit, offset } });
+      const { data } = await authHttp.get<unknown>(path, {
+        params: {
+          limit,
+          offset,
+          test_material: testMaterial?.trim() || undefined,
+        },
+      });
       const page = unwrapList(data).map(normalizeMasterTest);
       items.push(...page);
       if (page.length < limit || offset >= 5000) break;
       offset += limit;
     }
     return items;
+  },
+  async listMaterialQcTests(material: string, admin: boolean): Promise<ChapterItemMaterialTest[]> {
+    const name = material.trim();
+    if (!name) return [];
+
+    const catalog = (await this.listTests(admin, name)).filter((test) => {
+      if (!test.material_names.length) return true;
+      const needle = normalizeName(name);
+      return (
+        test.material_names.some((item) => normalizeName(item) === needle) ||
+        normalizeName(test.targets).includes(needle)
+      );
+    });
+
+    const merged = new Map<string, ChapterItemMaterialTest>();
+    catalog.forEach((test, index) => {
+      merged.set(test.id || `catalog-${index}`, {
+        id: test.id,
+        test_id: test.id,
+        test_name: test.name,
+        test_type: test.test_type,
+        test_method: test.method,
+        frequency: null,
+        acceptance_criteria: null,
+        reference: null,
+        group_value: name,
+        sort_order: index,
+      });
+    });
+
+    try {
+      const items = await chapterItemsService.list(admin);
+      const matches = items.filter((item) => itemUsesMaterial(item, name));
+      const pages = await Promise.all(
+        matches.map((item) =>
+          chapterItemTestsService.listMaterialTests(item.id, name, item.data_version).catch(() => null),
+        ),
+      );
+      for (const page of pages) {
+        for (const test of page?.tests ?? []) {
+          const key =
+            (test.test_id && merged.has(test.test_id) && test.test_id) ||
+            [...merged.entries()].find(
+              ([, current]) => normalizeName(current.test_name) === normalizeName(test.test_name),
+            )?.[0] ||
+            test.test_id ||
+            test.id ||
+            test.test_name;
+          const current = merged.get(key);
+          merged.set(key, {
+            id: current?.id || test.id,
+            test_id: current?.test_id || test.test_id,
+            test_name: current?.test_name || test.test_name,
+            test_type: current?.test_type || test.test_type,
+            test_method: current?.test_method || test.test_method,
+            frequency: richerText(current?.frequency, test.frequency),
+            acceptance_criteria: richerText(current?.acceptance_criteria, test.acceptance_criteria),
+            reference: richerText(current?.reference, test.reference),
+            group_value: name,
+            sort_order: current?.sort_order ?? test.sort_order,
+          });
+        }
+      }
+    } catch {
+      // Catalog tests still render if SOR lookup is unavailable.
+    }
+
+    return [...merged.values()].sort(
+      (a, b) => a.sort_order - b.sort_order || a.test_name.localeCompare(b.test_name),
+    );
   },
   async getTest(id: string, admin: boolean): Promise<MasterTest> {
     const path = admin ? `/api/v1/tests/admin/${id}` : `/api/v1/user/tests/${id}`;

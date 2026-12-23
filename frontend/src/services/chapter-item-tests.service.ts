@@ -2,7 +2,6 @@ import { authHttp } from '@/lib/http';
 import type {
   ChapterItemMaterialTest,
   ChapterItemMaterialTests,
-  ChapterItemStandardMaterial,
   ChapterItemTest,
   ChapterItemTestsGrouped,
   ChapterItemTestWrite,
@@ -25,22 +24,12 @@ function unwrapList(data: unknown): unknown[] {
   return [];
 }
 
-function normalizeStandardMaterial(value: unknown): ChapterItemStandardMaterial {
-  const record = asRecord(value);
-  const order = Number(record.sort_order);
-  return {
-    id: asString(record.id),
-    name: asString(record.name),
-    sort_order: Number.isFinite(order) ? order : 0,
-    created_at: asString(record.created_at),
-    is_standard: record.is_standard !== false,
-  };
-}
-
 function normalizeMaterialTest(value: unknown): ChapterItemMaterialTest {
   const record = asRecord(value);
   const order = Number(record.sort_order);
   return {
+    id: asString(record.id) || undefined,
+    test_id: asString(record.test_id) || undefined,
     test_name: asString(record.test_name || record.name),
     test_type: asString(record.test_type) || null,
     test_method: asString(record.test_method || record.method) || null,
@@ -101,16 +90,6 @@ export const chapterItemTestsService = {
       `/api/v1/chapter-items/${itemId}/tests/admin/${linkId}`,
     );
     return data;
-  },
-
-  async listStandardMaterials(itemId: string): Promise<ChapterItemStandardMaterial[]> {
-    const { data } = await authHttp.get<unknown>(
-      `/api/v1/user/chapter-items/${itemId}/standard-materials`,
-    );
-    return unwrapList(data)
-      .map(normalizeStandardMaterial)
-      .filter((item) => item.name)
-      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
   },
 
   async listMaterialTests(

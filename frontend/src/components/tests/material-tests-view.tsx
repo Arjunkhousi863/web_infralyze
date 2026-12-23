@@ -2,8 +2,6 @@ import { X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { RichText } from '@/components/ui/rich-text';
 import { Spinner } from '@/components/ui/spinner';
-import { useChapterItemMaterialTests, useChapterItemStandardMaterials } from '@/hooks/queries';
-import { getErrorMessage } from '@/lib/errors';
 import { lockBodyScroll } from '@/lib/lock-body-scroll';
 import { testsService } from '@/services/tests.service';
 import type { AcceptanceCriterion, ChapterItemMaterialTest } from '@/types/content';
@@ -15,7 +13,9 @@ function withSeeTableLink(value?: string | null): string | null | undefined {
   const text = value?.trim();
   if (!text) return value;
   if (/\[[^\]|]+\|[^\]]+\]/.test(text)) return text;
-  return text.replace(/\bSee Table\b/gi, '[See Table|See Table]');
+  return text
+    .replace(/\bSee Table\b/gi, '[See Table|See Table]')
+    .replace(/\bSee Summary\b/gi, '[See Summary|See Summary]');
 }
 
 function Field({ label, value }: { label: string; value?: string | null }) {
@@ -42,7 +42,7 @@ function findCriterion(
   const exact = criteria.find((item) => normalizeName(item.name) === needle);
   if (exact) return exact;
 
-  if (needle !== 'see table') {
+  if (needle !== 'see table' && needle !== 'see summary') {
     const partial = criteria.find(
       (item) =>
         normalizeName(item.name).includes(needle) || needle.includes(normalizeName(item.name)),
@@ -70,7 +70,7 @@ function findCriterion(
   );
 }
 
-function StandardTestCard({ test }: { test: ChapterItemMaterialTest }) {
+function MaterialTestCard({ test }: { test: ChapterItemMaterialTest }) {
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-[4px] border border-[#d5def0] bg-white">
       <div className="bg-[#d9e6fb] px-2.5 py-1.5">
@@ -95,53 +95,28 @@ function StandardTestCard({ test }: { test: ChapterItemMaterialTest }) {
   );
 }
 
-export function ChapterItemStandardMaterialTests({
-  itemId,
-  dataVersion,
+export function MaterialTestsView({
+  material,
+  tests,
   criteria = [],
   admin = false,
 }: {
-  itemId: string;
-  dataVersion?: number | null;
+  material: string;
+  tests: ChapterItemMaterialTest[];
   criteria?: AcceptanceCriterion[];
   admin?: boolean;
 }) {
-  const materialsQuery = useChapterItemStandardMaterials(Boolean(itemId), itemId);
-  const materials = materialsQuery.data ?? [];
-  const [selectedName, setSelectedName] = useState('');
   const [tableOpen, setTableOpen] = useState(false);
   const [tableTitle, setTableTitle] = useState('See Table');
   const [tableBody, setTableBody] = useState<AcceptanceCriterion | null>(null);
   const [tableLoading, setTableLoading] = useState(false);
   const [tableError, setTableError] = useState('');
 
-  useEffect(() => {
-    setSelectedName('');
-  }, [itemId]);
-
-  useEffect(() => {
-    if (!materials.length) {
-      setSelectedName('');
-      return;
-    }
-    setSelectedName((current) =>
-      current && materials.some((item) => item.name === current) ? current : materials[0].name,
-    );
-  }, [materials]);
-
-  const testsQuery = useChapterItemMaterialTests(
-    Boolean(itemId) && Boolean(selectedName),
-    itemId,
-    selectedName,
-    dataVersion,
-  );
-
-  const selectedTests = testsQuery.data?.tests ?? [];
   const testsByName = useMemo(() => {
     const map = new Map<string, ChapterItemMaterialTest>();
-    for (const test of selectedTests) map.set(test.test_name, test);
+    for (const test of tests) map.set(test.test_name, test);
     return map;
-  }, [selectedTests]);
+  }, [tests]);
 
   useEffect(() => {
     if (!tableOpen) return;
@@ -178,34 +153,9 @@ export function ChapterItemStandardMaterialTests({
     }
   }
 
-  if (materialsQuery.isLoading) return null;
-  if (materialsQuery.isError) {
-    return (
-      <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50/80 p-4 sm:p-5">
-        <span className="inline-flex rounded-md bg-amber-600 px-2.5 py-1 text-xs font-bold text-white">
-          Standard material tests
-        </span>
-        <p className="mt-3 text-sm text-muted">{getErrorMessage(materialsQuery.error)}</p>
-        <button
-          type="button"
-          className="mt-3 text-sm font-semibold text-brand hover:underline"
-          onClick={() => void materialsQuery.refetch()}
-        >
-          Try again
-        </button>
-      </section>
-    );
-  }
-  if (!materials.length) return null;
-
-  const showEmpty =
-    !testsQuery.isLoading &&
-    !testsQuery.isError &&
-    (testsQuery.data?.is_standard === false || selectedTests.length === 0);
-
   return (
     <section
-      className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 sm:p-5"
+      className="rounded-xl border border-[#d5def0] bg-[#eef3fc] p-3 sm:p-4"
       onClick={(event) => {
         const target = event.target as HTMLElement | null;
         const link = target?.closest('a');
@@ -216,65 +166,31 @@ export function ChapterItemStandardMaterialTests({
           ? new URL(href, window.location.origin).searchParams.get('q')
           : null;
         const linkName =
-          dataName || queryName || (/see table/i.test(link.textContent ?? '') ? 'See Table' : '');
+          dataName ||
+          queryName ||
+          (/see table/i.test(link.textContent ?? '')
+            ? 'See Table'
+            : /see summary/i.test(link.textContent ?? '')
+              ? 'See Summary'
+              : '');
         if (!linkName && href !== '#see-table') return;
         event.preventDefault();
         const testName = link.closest('article')?.querySelector('h4')?.textContent;
         void openTable(linkName || 'See Table', testName);
       }}
     >
-      <span className="inline-flex rounded-md bg-amber-600 px-2.5 py-1 text-xs font-bold text-white">
-        Standard material tests
-      </span>
-
-      <label className="mt-3 block max-w-md">
-        <span className="text-[11px] font-bold uppercase tracking-wide text-[#64748b]">Material</span>
-        <select
-          value={selectedName}
-          onChange={(event) => setSelectedName(event.target.value)}
-          className="mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
-        >
-          {materials.map((item) => (
-            <option key={item.id || item.name} value={item.name}>
-              {item.name}
-            </option>
+      <p className="text-[13px] font-semibold text-[#0f172a]">Test for &apos;{material}&apos;</p>
+      {tests.length ? (
+        <div className="mt-3 grid items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {tests.map((test, index) => (
+            <MaterialTestCard
+              key={test.id || test.test_id || `${test.test_name}-${index}`}
+              test={test}
+            />
           ))}
-        </select>
-      </label>
-
-      {!selectedName || testsQuery.isLoading || testsQuery.isFetching ? (
-        <div className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-muted">
-          <Spinner />
-          Loading tests
         </div>
-      ) : testsQuery.isError ? (
-        <div className="mt-4">
-          <p className="text-sm text-muted">{getErrorMessage(testsQuery.error)}</p>
-          <button
-            type="button"
-            className="mt-2 text-sm font-semibold text-brand hover:underline"
-            onClick={() => void testsQuery.refetch()}
-          >
-            Try again
-          </button>
-        </div>
-      ) : showEmpty ? (
-        <p className="mt-4 text-sm text-muted">No standard tests for this material.</p>
       ) : (
-        <div className="mt-4 overflow-hidden rounded-[4px] border border-[#d5def0] bg-white">
-          <div className="px-3 py-2">
-            <p className="text-[13px] font-semibold text-[#0f172a]">
-              Test for &apos;{testsQuery.data?.material || selectedName}&apos;
-            </p>
-          </div>
-          <div className="border-t border-[#d5def0] bg-[#eef3fc] p-2.5">
-            <div className="grid items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-              {selectedTests.map((test, index) => (
-                <StandardTestCard key={`${test.test_name}-${test.sort_order}-${index}`} test={test} />
-              ))}
-            </div>
-          </div>
-        </div>
+        <p className="mt-3 text-sm text-muted">No tests for this material.</p>
       )}
 
       {tableOpen ? (
@@ -285,12 +201,12 @@ export function ChapterItemStandardMaterialTests({
           <div
             role="dialog"
             aria-modal="true"
-            aria-labelledby="standard-see-table-title"
+            aria-labelledby="material-see-table-title"
             className="flex max-h-[min(86dvh,44rem)] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-              <h2 id="standard-see-table-title" className="text-sm font-bold text-navy sm:text-base">
+              <h2 id="material-see-table-title" className="text-sm font-bold text-navy sm:text-base">
                 See Table
               </h2>
               <button

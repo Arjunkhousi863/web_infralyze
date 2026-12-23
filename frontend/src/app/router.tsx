@@ -41,6 +41,7 @@ import { SearchPage } from '@/pages/search/SearchPage';
 import { PlansPage } from '@/pages/billing/PlansPage';
 import { AcceptanceCriteriaPage } from '@/pages/tests/AcceptanceCriteriaPage';
 import { MasterTestsPage } from '@/pages/tests/MasterTestsPage';
+import { StandardMaterialDetailPage } from '@/pages/tests/StandardMaterialDetailPage';
 import { StandardMaterialsPage } from '@/pages/tests/StandardMaterialsPage';
 import { ChapterItemDetailPage } from '@/pages/sor/ChapterItemDetailPage';
 import { ChapterItemsPage } from '@/pages/sor/ChapterItemsPage';
@@ -83,6 +84,7 @@ export const router = createBrowserRouter([
           { path: 'search', element: <SearchPage /> },
           { path: 'tests', element: <MasterTestsPage /> },
           { path: 'standard-materials', element: <StandardMaterialsPage /> },
+          { path: 'standard-materials/:materialId', element: <StandardMaterialDetailPage /> },
           { path: 'acceptance-criteria', element: <AcceptanceCriteriaPage /> },
           { path: 'about', element: <AboutPage /> },
           { path: 'contact', element: <ContactPage /> },

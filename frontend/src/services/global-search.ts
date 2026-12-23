@@ -310,7 +310,9 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       kind: 'material',
       title: material.name,
       subtitle: 'Construction material',
-      href: `/standard-materials?q=${encodeURIComponent(material.name)}`,
+      href: options.signedIn
+        ? `/standard-materials/${material.id}`
+        : `/standard-materials?q=${encodeURIComponent(material.name)}`,
       score,
     });
   }

@@ -1,13 +1,12 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useStandardMaterials } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
-import { cn } from '@/lib/cn';
 
 function sortedMaterials<T extends { sort_order?: number; name: string }>(items: T[]): T[] {
   return [...items].sort(
@@ -17,10 +16,10 @@ function sortedMaterials<T extends { sort_order?: number; name: string }>(items:
 
 export function StandardMaterialsPage() {
   usePageTitle('Construction Materials');
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const qParam = params.get('q') ?? '';
   const [search, setSearch] = useState(qParam);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   useEffect(() => {
     setSearch(qParam);
@@ -37,9 +36,10 @@ export function StandardMaterialsPage() {
     );
   }, [query.data, search]);
 
-  function openMaterial(id: string, name: string) {
-    if (!requireLogin(`/standard-materials?q=${encodeURIComponent(name)}`)) return;
-    setSelectedId(id);
+  function openMaterial(id: string) {
+    const href = `/standard-materials/${id}`;
+    if (!requireLogin(href)) return;
+    navigate(href);
   }
 
   return (
@@ -85,11 +85,8 @@ export function StandardMaterialsPage() {
                 <li key={item.id} className="border-t border-line first:border-t-0">
                   <button
                     type="button"
-                    className={cn(
-                      'flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50',
-                      selectedId === item.id && 'bg-blue-50',
-                    )}
-                    onClick={() => openMaterial(item.id, item.name)}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50"
+                    onClick={() => openMaterial(item.id)}
                   >
                     <span className="w-8 shrink-0 text-sm font-semibold text-muted">{index + 1}</span>
                     <span className="text-sm font-semibold text-navy">{item.name}</span>
