@@ -6,7 +6,6 @@ import {
   LogOut,
   Menu,
   Shield,
-  CreditCard,
   UserRound,
   X,
 } from 'lucide-react';
@@ -250,12 +249,6 @@ export function SiteHeader() {
                     className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-50"
                   >
                     <UserRound size={16} /> Profile
-                  </Link>
-                  <Link
-                    to="/billing"
-                    className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-50"
-                  >
-                    <CreditCard size={16} /> My Plan
                   </Link>
                   {isAdmin(user.role) ? (
                     <Link

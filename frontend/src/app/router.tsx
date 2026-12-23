@@ -40,7 +40,6 @@ import { LabsPage } from '@/pages/labs/LabsPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { QuizPage } from '@/pages/quiz/QuizPage';
 import { SearchPage } from '@/pages/search/SearchPage';
-import { BillingPage } from '@/pages/billing/BillingPage';
 import { PlansPage } from '@/pages/billing/PlansPage';
 import { AcceptanceCriteriaPage } from '@/pages/tests/AcceptanceCriteriaPage';
 import { MasterTestsPage } from '@/pages/tests/MasterTestsPage';
@@ -106,7 +105,7 @@ export const router = createBrowserRouter([
             element: <RequireAuth />,
             children: [
               { path: 'account', element: <ProfilePage /> },
-              { path: 'billing', element: <BillingPage /> },
+              { path: 'billing', element: <Navigate to="/plans" replace /> },
             ],
           },
           { path: '*', element: <NotFoundPage /> },

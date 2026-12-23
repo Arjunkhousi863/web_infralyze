@@ -10,6 +10,8 @@ import {
   queryKeys,
   useBillingCheckoutConfig,
   useBillingPlans,
+  useMyBillingEntitlements,
+  useMyBillingPayments,
   useProjectCategories,
 } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
@@ -19,15 +21,17 @@ import {
   checkoutErrorMessage,
   formatInrFromPaise,
   isFreeOrDefaultPlan,
+  paymentStatusTone,
   shouldSendToLogin,
 } from '@/lib/billing';
 import { cn } from '@/lib/cn';
-import { fullName } from '@/lib/format';
+import { formatDateTime, fullName } from '@/lib/format';
 import { loadRazorpayCheckout, openRazorpayCheckout } from '@/lib/razorpay';
 import { billingService } from '@/services/billing.service';
 import type { BillingPlan } from '@/types/billing';
 
-function planStatus(plan: BillingPlan): 'owned' | 'eligible' | 'locked' {
+function planStatus(plan: BillingPlan): 'owned' | 'eligible' | 'locked' | 'included' {
+  if (isFreeOrDefaultPlan(plan)) return 'included';
   if (plan.already_owned) return 'owned';
   if (plan.user_eligible === false) return 'locked';
   return 'eligible';
@@ -42,6 +46,8 @@ export function PlansPage() {
   const signedIn = status === 'authenticated';
   const plansQuery = useBillingPlans(null, status !== 'loading', signedIn);
   const checkoutQuery = useBillingCheckoutConfig(status !== 'loading');
+  const entitlementsQuery = useMyBillingEntitlements(signedIn);
+  const paymentsQuery = useMyBillingPayments(signedIn);
   const categoriesQuery = useProjectCategories();
   const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,10 +63,13 @@ export function PlansPage() {
   }, [categoriesQuery.data]);
 
   const plans = useMemo(() => {
-    const rows = [...(plansQuery.data ?? [])].filter((plan) => !isFreeOrDefaultPlan(plan));
+    const rows = [...(plansQuery.data ?? [])];
     rows.sort((a, b) => a.price_paise - b.price_paise || a.name.localeCompare(b.name));
     return rows;
   }, [plansQuery.data]);
+
+  const entitlements = entitlementsQuery.data;
+  const payments = paymentsQuery.data ?? [];
 
   useEffect(() => {
     void loadRazorpayCheckout().catch(() => {
@@ -104,7 +113,7 @@ export function PlansPage() {
       sendToLogin();
       return;
     }
-    if (plan.already_owned) return;
+    if (isFreeOrDefaultPlan(plan) || plan.already_owned) return;
     if (plan.user_eligible === false) {
       setNotice(
         plan.requires_version != null
@@ -225,19 +234,7 @@ export function PlansPage() {
                   Log in
                 </Link>
               </div>
-            ) : (
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm">
-                <span className="text-ink">
-                  After payment, access unlocks only when verification succeeds.
-                </span>
-                <Link
-                  to="/billing"
-                  className="inline-flex h-9 items-center justify-center rounded-full border border-line px-4 text-sm font-semibold text-navy hover:bg-slate-50"
-                >
-                  My Plan
-                </Link>
-              </div>
-            )}
+            ) : null}
 
             {notice ? (
               <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
@@ -259,26 +256,33 @@ export function PlansPage() {
             >
               {plans.length === 0 ? (
                 <p className="rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
-                  No paid plans are available right now. Check back after an admin publishes one.
+                  No plans are available right now. Check back after an admin publishes one.
                 </p>
               ) : (
                 <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                   {plans.map((plan) => {
                     const state = planStatus(plan);
                     const paying = payingPlanId === plan.id;
+                    const included = state === 'included';
                     return (
                       <article
                         key={plan.id}
                         className={cn(
                           'flex flex-col rounded-3xl border bg-white p-5 shadow-sm',
-                          state === 'owned' ? 'border-emerald-200' : 'border-line',
+                          state === 'owned' || included ? 'border-emerald-200' : 'border-line',
                         )}
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge tone={plan.is_upgrade_plan ? 'brand' : 'neutral'}>
-                            {plan.is_upgrade_plan ? 'Upgrade' : 'Base plan'}
-                          </Badge>
-                          {state === 'owned' ? <Badge tone="success">Active</Badge> : null}
+                          {included ? (
+                            <Badge>Default plan</Badge>
+                          ) : (
+                            <Badge tone={plan.is_upgrade_plan ? 'brand' : 'neutral'}>
+                              {plan.is_upgrade_plan ? 'Upgrade' : 'Base plan'}
+                            </Badge>
+                          )}
+                          {state === 'owned' || (included && signedIn) ? (
+                            <Badge tone="success">Active</Badge>
+                          ) : null}
                           {state === 'locked' ? <Badge tone="warning">Locked</Badge> : null}
                         </div>
 
@@ -293,9 +297,13 @@ export function PlansPage() {
                         ) : null}
 
                         <p className="mt-5 text-3xl font-extrabold text-navy">
-                          {formatInrFromPaise(plan.price_paise, plan.currency)}
+                          {included ? 'Free' : formatInrFromPaise(plan.price_paise, plan.currency)}
                         </p>
-                        <p className="mt-1 text-sm text-muted">{plan.duration_days} days access</p>
+                        <p className="mt-1 text-sm text-muted">
+                          {included
+                            ? 'Included for every user'
+                            : `${plan.duration_days} days access`}
+                        </p>
 
                         <ul className="mt-4 space-y-2 text-sm text-ink">
                           <li className="flex items-start gap-2">
@@ -311,13 +319,21 @@ export function PlansPage() {
                           ) : (
                             <li className="flex items-start gap-2">
                               <Check className="mt-0.5 shrink-0 text-emerald-600" size={16} />
-                              Available as a starting plan
+                              {included ? 'Starting access for the library' : 'Available as a starting plan'}
                             </li>
                           )}
                         </ul>
 
                         <div className="mt-auto pt-6">
-                          {state === 'owned' ? (
+                          {included ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-emerald-50 text-sm font-semibold text-emerald-700"
+                            >
+                              {signedIn ? 'Included with your account' : 'Included for every user'}
+                            </button>
+                          ) : state === 'owned' ? (
                             <button
                               type="button"
                               disabled
@@ -351,6 +367,160 @@ export function PlansPage() {
                 </div>
               )}
             </QueryState>
+
+            {signedIn ? (
+              <div className="mt-10 space-y-8">
+                <section>
+                  <h2 className="text-lg font-extrabold text-navy">Your access</h2>
+                  <p className="mt-1 text-sm text-muted">
+                    Unlocked versions and current entitlements for this account.
+                  </p>
+                  <QueryState
+                    isLoading={entitlementsQuery.isLoading}
+                    isError={entitlementsQuery.isError}
+                    error={entitlementsQuery.error}
+                    onRetry={() => void entitlementsQuery.refetch()}
+                  >
+                    {entitlements ? (
+                      <div className="mt-4 space-y-4">
+                        <div className="rounded-2xl border border-line bg-white p-4">
+                          {Object.keys(entitlements.active_versions_by_category).length === 0 ? (
+                            <p className="text-sm text-muted">No versions are unlocked yet.</p>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {Object.entries(entitlements.active_versions_by_category).map(
+                                ([categoryId, versions]) => (
+                                  <span
+                                    key={categoryId}
+                                    className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-ink"
+                                  >
+                                    {categoryId === 'global'
+                                      ? 'Global'
+                                      : categoryName.get(categoryId) || categoryId}
+                                    : v{versions.join(', v')}
+                                  </span>
+                                ),
+                              )}
+                            </div>
+                          )}
+                        </div>
+
+                        {(entitlements.entitlements?.length ?? 0) === 0 ? (
+                          <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
+                            No entitlements on this account yet.
+                          </p>
+                        ) : (
+                          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                            <table className="min-w-full text-sm">
+                              <thead>
+                                <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                                  <th className="px-4 py-3">Versions</th>
+                                  <th className="px-4 py-3">Starts</th>
+                                  <th className="px-4 py-3">Expires</th>
+                                  <th className="px-4 py-3">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {entitlements.entitlements.map((item) => (
+                                  <tr key={item.id} className="border-b border-line last:border-b-0">
+                                    <td className="px-4 py-3">
+                                      <p className="font-semibold text-ink">
+                                        {item.unlocked_versions.join(', ')}
+                                      </p>
+                                      <p className="text-xs text-muted">
+                                        {item.project_category_id
+                                          ? categoryName.get(item.project_category_id) ||
+                                            item.project_category_id
+                                          : 'Global'}
+                                      </p>
+                                    </td>
+                                    <td className="px-4 py-3 text-muted">
+                                      {formatDateTime(item.starts_at)}
+                                    </td>
+                                    <td className="px-4 py-3 text-muted">
+                                      {formatDateTime(item.expires_at)}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                      <Badge tone={item.is_currently_active ? 'success' : 'neutral'}>
+                                        {item.is_currently_active ? 'Active' : item.status}
+                                      </Badge>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    ) : null}
+                  </QueryState>
+                </section>
+
+                <section>
+                  <h2 className="text-lg font-extrabold text-navy">Payment history</h2>
+                  <QueryState
+                    isLoading={paymentsQuery.isLoading}
+                    isError={paymentsQuery.isError}
+                    error={paymentsQuery.error}
+                    onRetry={() => void paymentsQuery.refetch()}
+                  >
+                    {payments.length === 0 ? (
+                      <p className="mt-4 rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
+                        No payments yet. Paid plans appear here after checkout.
+                      </p>
+                    ) : (
+                      <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white">
+                        <table className="min-w-full text-sm">
+                          <thead>
+                            <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                              <th className="px-4 py-3">Plan</th>
+                              <th className="px-4 py-3">Amount</th>
+                              <th className="px-4 py-3">Status</th>
+                              <th className="px-4 py-3">Paid at</th>
+                              <th className="px-4 py-3">Expiry</th>
+                              <th className="px-4 py-3">Plan active</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {payments.map((payment) => (
+                              <tr key={payment.id} className="border-b border-line last:border-b-0">
+                                <td className="px-4 py-3">
+                                  <p className="font-semibold text-ink">
+                                    {payment.plan_name || payment.plan_code || 'Plan'}
+                                  </p>
+                                  {payment.failure_reason ? (
+                                    <p className="text-xs text-rose-600">{payment.failure_reason}</p>
+                                  ) : null}
+                                </td>
+                                <td className="px-4 py-3 font-semibold text-ink">
+                                  {formatInrFromPaise(payment.amount_paise, payment.currency)}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <Badge tone={paymentStatusTone(payment.status)}>
+                                    {payment.status}
+                                  </Badge>
+                                </td>
+                                <td className="px-4 py-3 text-muted">
+                                  {formatDateTime(payment.paid_at)}
+                                </td>
+                                <td className="px-4 py-3 text-muted">
+                                  {formatDateTime(payment.entitlement_expires_at)}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <Badge tone={payment.is_plan_active ? 'success' : 'neutral'}>
+                                    {payment.is_plan_active ? 'Yes' : 'No'}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </QueryState>
+                </section>
+              </div>
+            ) : null}
           </>
         )}
       </Container>
