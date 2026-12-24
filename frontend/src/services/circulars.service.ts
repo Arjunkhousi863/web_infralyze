@@ -1,6 +1,7 @@
 import { readCriteria } from '@/lib/criteria-document';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { authHttp } from '@/lib/http';
+import { isPendingChange } from '@/lib/writes';
 import { env } from '@/lib/env';
 import type { CircularRecord, CircularWrite } from '@/types/content';
 
@@ -196,23 +197,26 @@ export const circularsService = {
     const { data } = await authHttp.get<unknown>(path);
     return normalizeCircular(data);
   },
-  async create(input: CircularWrite): Promise<CircularRecord> {
+  async create(input: CircularWrite): Promise<CircularRecord | { status: string }> {
     const body = new FormData();
     appendForm(body, input);
     const { data } = await authHttp.post<unknown>('/api/v1/circulars/admin', body);
     clearCircularCache();
+    if (isPendingChange(data)) return data as { status: string };
     return normalizeCircular(data);
   },
-  async update(id: string, input: CircularWrite): Promise<CircularRecord> {
+  async update(id: string, input: CircularWrite): Promise<CircularRecord | { status: string }> {
     const body = new FormData();
     appendForm(body, input);
     const { data } = await authHttp.patch<unknown>(`/api/v1/circulars/admin/${id}`, body);
     clearCircularCache();
+    if (isPendingChange(data)) return data as { status: string };
     return normalizeCircular(data);
   },
-  async remove(id: string): Promise<void> {
-    await authHttp.delete(`/api/v1/circulars/admin/${id}`);
+  async remove(id: string): Promise<unknown> {
+    const { data } = await authHttp.delete(`/api/v1/circulars/admin/${id}`);
     clearCircularCache();
+    return data;
   },
   async fileBlob(item: CircularRecord, download = false): Promise<Blob> {
     const source = download

@@ -19,9 +19,10 @@ import { BookmarkButton } from '@/components/workspace/bookmark-button';
 import { navItems, type NavGroupItem, type NavLinkItem, type NavMenuItem } from '@/config/site';
 import { useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { cn } from '@/lib/cn';
 import { fullName, initials } from '@/lib/format';
-import { isAdmin, isStaff } from '@/lib/roles';
+import { ADMIN_DESK_PERMS, PERM } from '@/lib/permissions';
 
 function menuActive(pathname: string, item: NavMenuItem) {
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
@@ -31,16 +32,19 @@ function testsActive(pathname: string) {
   return pathname === '/tests' || pathname.startsWith('/tests/') || pathname.startsWith('/acceptance-criteria');
 }
 
-function libraryNav(staff: boolean): Array<NavLinkItem | NavGroupItem> {
-  return navItems.map((item) =>
-    'menu' in item && item.menu && !staff
-      ? { label: 'Construction Materials', to: '/standard-materials' }
-      : item,
-  );
+function libraryNav(canTests: boolean, canLabs: boolean): Array<NavLinkItem | NavGroupItem> {
+  return navItems
+    .filter((item) => item.to !== '/labs' || canLabs)
+    .map((item) =>
+      'menu' in item && item.menu && !canTests
+        ? { label: 'Construction Materials', to: '/standard-materials' }
+        : item,
+    );
 }
 
 export function SiteHeader() {
   const { user, status, logout } = useAuth();
+  const { can, canAny, allPermissions, catalogHas, ready } = usePermissions();
   const navigate = useNavigate();
   const location = useLocation();
   const projectCategories = useProjectCategories();
@@ -57,8 +61,10 @@ export function SiteHeader() {
       comingSoon: category.coming_soon,
     })) ?? [];
   const sorActive = location.pathname === '/sors' || location.pathname.startsWith('/sors/');
-  const staff = status === 'authenticated' && isStaff(user?.role);
-  const primaryNav = libraryNav(staff);
+  const canTests = can(PERM.testsAccess) || can(PERM.acceptanceCriteriaAccess);
+  const canLabs = !ready || !catalogHas(PERM.labsView) || can(PERM.labsView);
+  const canOpenAdmin = allPermissions || canAny(ADMIN_DESK_PERMS);
+  const primaryNav = libraryNav(canTests, canLabs);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -250,7 +256,7 @@ export function SiteHeader() {
                   >
                     <UserRound size={16} /> Profile
                   </Link>
-                  {isAdmin(user.role) ? (
+                  {canOpenAdmin ? (
                     <Link
                       to="/admin"
                       className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-slate-50"

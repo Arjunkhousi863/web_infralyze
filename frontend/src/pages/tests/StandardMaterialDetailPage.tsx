@@ -8,13 +8,15 @@ import { useAcceptanceCriteria, useMaterialQcTests, useStandardMaterials } from 
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
-import { isAdmin } from '@/lib/roles';
+import { usePermissions } from '@/hooks/use-permissions';
+import { ACCEPTANCE_WRITE_PERMS, TEST_WRITE_PERMS } from '@/lib/permissions';
 
 export function StandardMaterialDetailPage() {
   const { materialId = '' } = useParams();
-  const { user, status } = useAuth();
+  const { status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { canAny } = usePermissions();
+  const admin = canAny([...TEST_WRITE_PERMS, ...ACCEPTANCE_WRITE_PERMS]);
   const { loginOpen, loginNext, closeLogin, openLogin } = useLoginRequired();
   const materials = useStandardMaterials(status !== 'loading', signedIn);
   const material = materials.data?.find((item) => item.id === materialId);

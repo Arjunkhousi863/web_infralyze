@@ -309,12 +309,18 @@ export const testsService = {
     const { data } = await authHttp.get<unknown>(path);
     return normalizeMasterTest(data);
   },
-  async createTest(input: MasterTestInput): Promise<MasterTest> {
+  async createTest(input: MasterTestInput): Promise<MasterTest | { status: string }> {
     const { data } = await authHttp.post<unknown>('/api/v1/tests/admin', input);
+    if (data && typeof data === 'object' && (data as { status?: string }).status === 'pending') {
+      return data as { status: string };
+    }
     return normalizeMasterTest(data);
   },
-  async updateTest(id: string, input: MasterTestInput): Promise<MasterTest> {
+  async updateTest(id: string, input: MasterTestInput): Promise<MasterTest | { status: string }> {
     const { data } = await authHttp.patch<unknown>(`/api/v1/tests/admin/${id}`, input);
+    if (data && typeof data === 'object' && (data as { status?: string }).status === 'pending') {
+      return data as { status: string };
+    }
     return normalizeMasterTest(data);
   },
   async removeTest(id: string): Promise<void> {
@@ -341,12 +347,23 @@ export const testsService = {
     const { data } = await authHttp.get<unknown>(path);
     return normalizeCriterion(data);
   },
-  async createCriterion(input: AcceptanceCriterionInput): Promise<AcceptanceCriterion> {
+  async createCriterion(
+    input: AcceptanceCriterionInput,
+  ): Promise<AcceptanceCriterion | { status: string }> {
     const { data } = await authHttp.post<unknown>('/api/v1/acceptance-criteria/admin', input);
+    if (data && typeof data === 'object' && (data as { status?: string }).status === 'pending') {
+      return data as { status: string };
+    }
     return normalizeCriterion(data);
   },
-  async updateCriterion(id: string, input: AcceptanceCriterionInput): Promise<AcceptanceCriterion> {
+  async updateCriterion(
+    id: string,
+    input: AcceptanceCriterionInput,
+  ): Promise<AcceptanceCriterion | { status: string }> {
     const { data } = await authHttp.patch<unknown>(`/api/v1/acceptance-criteria/admin/${id}`, input);
+    if (data && typeof data === 'object' && (data as { status?: string }).status === 'pending') {
+      return data as { status: string };
+    }
     return normalizeCriterion(data);
   },
   async removeCriterion(id: string): Promise<void> {

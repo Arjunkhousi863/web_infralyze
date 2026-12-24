@@ -24,6 +24,6 @@ export function destinationFor(role: string | undefined, next: string | null): s
   if (isAdmin(role)) {
     return safe && next ? next : '/admin';
   }
-  if (safe && next && !next.startsWith('/admin')) return next;
+  if (safe && next) return next;
   return '/';
 }

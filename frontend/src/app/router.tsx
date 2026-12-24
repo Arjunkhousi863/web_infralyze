@@ -8,7 +8,7 @@ import { CircularIssuersAdminPage } from '@/pages/admin/CircularIssuersAdminPage
 import { CircularsAdminPage } from '@/pages/admin/CircularsAdminPage';
 import { ConstructionOperationsAdminPage } from '@/pages/admin/ConstructionOperationsAdminPage';
 import { ContactMessagesAdminPage } from '@/pages/admin/ContactMessagesAdminPage';
-import { DashboardPage } from '@/pages/admin/DashboardPage';
+import { AdminIndexPage } from '@/pages/admin/AdminIndexPage';
 import { FeedbackAdminPage } from '@/pages/admin/FeedbackAdminPage';
 import { ImportantLinksAdminPage } from '@/pages/admin/ImportantLinksAdminPage';
 import { LabsAdminPage } from '@/pages/admin/LabsAdminPage';
@@ -53,6 +53,8 @@ import { AboutPage } from '@/pages/static/AboutPage';
 import { ContactPage } from '@/pages/static/ContactPage';
 import { PrivacyPage } from '@/pages/static/PrivacyPage';
 import { TermsPage } from '@/pages/static/TermsPage';
+import { RequirePermission } from '@/components/auth/permission-gate';
+import { PERM, QUIZ_ADMIN_PERMS } from '@/lib/permissions';
 import { AdminRoute, GuestOnly, RequireAuth } from '@/routes/guards';
 
 export const router = createBrowserRouter([
@@ -118,29 +120,183 @@ export const router = createBrowserRouter([
           {
             element: <AdminLayout />,
             children: [
-              { index: true, element: <DashboardPage /> },
+              { index: true, element: <AdminIndexPage /> },
               { path: 'profile', element: <ProfileAdminPage /> },
-              { path: 'users', element: <UsersAdminPage /> },
-              { path: 'roles', element: <RolesPermissionsAdminPage /> },
-              { path: 'reviews', element: <ChangeRequestsAdminPage /> },
-              { path: 'billing', element: <BillingAdminPage /> },
-              { path: 'billing/users/:userId', element: <BillingUserDetailPage /> },
-              { path: 'billing/payments/:paymentId', element: <BillingPaymentDetailPage /> },
-              { path: 'feedback', element: <FeedbackAdminPage /> },
-              { path: 'contact-messages', element: <ContactMessagesAdminPage /> },
-              { path: 'project-categories', element: <ProjectCategoriesAdminPage /> },
-              { path: 'chapters', element: <ChaptersAdminPage /> },
-              { path: 'chapters/:categoryId', element: <ChaptersAdminPage /> },
-              { path: 'labs', element: <LabsAdminPage /> },
-              { path: 'test-types', element: <TestTypesAdminPage /> },
-              { path: 'test-materials', element: <TestMaterialsAdminPage /> },
-              { path: 'construction-operations', element: <ConstructionOperationsAdminPage /> },
-              { path: 'test-on', element: <TestOnAdminPage /> },
-              { path: 'circulars', element: <CircularsAdminPage /> },
-              { path: 'circular-categories', element: <CircularCategoriesAdminPage /> },
-              { path: 'circular-issuers', element: <CircularIssuersAdminPage /> },
-              { path: 'quiz', element: <QuizAdminPage /> },
-              { path: 'important-links', element: <ImportantLinksAdminPage /> },
+              {
+                path: 'users',
+                element: (
+                  <RequirePermission adminOnly>
+                    <UsersAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'roles-permissions',
+                element: (
+                  <RequirePermission adminOnly>
+                    <RolesPermissionsAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              { path: 'roles', element: <Navigate to="/admin/roles-permissions" replace /> },
+              {
+                path: 'reviews',
+                element: (
+                  <RequirePermission adminOnly>
+                    <ChangeRequestsAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'billing',
+                element: (
+                  <RequirePermission anyOf={[PERM.billingView, PERM.billingManage]}>
+                    <BillingAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'billing/users/:userId',
+                element: (
+                  <RequirePermission anyOf={[PERM.billingView, PERM.billingManage]}>
+                    <BillingUserDetailPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'billing/payments/:paymentId',
+                element: (
+                  <RequirePermission anyOf={[PERM.billingView, PERM.billingManage]}>
+                    <BillingPaymentDetailPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'feedback',
+                element: (
+                  <RequirePermission anyOf={[PERM.feedbackView, PERM.feedbackManage]}>
+                    <FeedbackAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'contact-messages',
+                element: (
+                  <RequirePermission anyOf={[PERM.messagesView, PERM.messagesManage]}>
+                    <ContactMessagesAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'project-categories',
+                element: (
+                  <RequirePermission permission={PERM.sorCategoriesManage}>
+                    <ProjectCategoriesAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'chapters',
+                element: (
+                  <RequirePermission
+                    anyOf={[PERM.chaptersCreate, PERM.chaptersEdit, PERM.chaptersDelete]}
+                  >
+                    <ChaptersAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'chapters/:categoryId',
+                element: (
+                  <RequirePermission
+                    anyOf={[PERM.chaptersCreate, PERM.chaptersEdit, PERM.chaptersDelete]}
+                  >
+                    <ChaptersAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'labs',
+                element: (
+                  <RequirePermission anyOf={[PERM.labsCreate, PERM.labsEdit, PERM.labsDelete]}>
+                    <LabsAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'test-types',
+                element: (
+                  <RequirePermission permission={PERM.testRefsManage}>
+                    <TestTypesAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'test-materials',
+                element: (
+                  <RequirePermission permission={PERM.testRefsManage}>
+                    <TestMaterialsAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'construction-operations',
+                element: (
+                  <RequirePermission permission={PERM.testRefsManage}>
+                    <ConstructionOperationsAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'test-on',
+                element: (
+                  <RequirePermission permission={PERM.testRefsManage}>
+                    <TestOnAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'circulars',
+                element: (
+                  <RequirePermission
+                    anyOf={[PERM.circularsCreate, PERM.circularsEdit, PERM.circularsDelete]}
+                  >
+                    <CircularsAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'circular-categories',
+                element: (
+                  <RequirePermission permission={PERM.circularRefsManage}>
+                    <CircularCategoriesAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'circular-issuers',
+                element: (
+                  <RequirePermission permission={PERM.circularRefsManage}>
+                    <CircularIssuersAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'quiz',
+                element: (
+                  <RequirePermission anyOf={QUIZ_ADMIN_PERMS}>
+                    <QuizAdminPage />
+                  </RequirePermission>
+                ),
+              },
+              {
+                path: 'important-links',
+                element: (
+                  <RequirePermission permission={PERM.importantLinksManage}>
+                    <ImportantLinksAdminPage />
+                  </RequirePermission>
+                ),
+              },
               { path: '*', element: <Navigate to="/admin" replace /> },
             ],
           },

@@ -7,6 +7,7 @@ import { queryKeys, useAdminImportantLinks } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
+import { writeSuccessMessage } from '@/lib/writes';
 import { importantLinksService } from '@/services/important-links.service';
 import type { ImportantLink, ImportantLinkInput } from '@/types/content';
 
@@ -34,7 +35,7 @@ export function ImportantLinksAdminPage() {
       await client.invalidateQueries({ queryKey: queryKeys.importantLinks });
       setForm(blank());
       setEditingId(null);
-      toast('Link saved');
+      toast(writeSuccessMessage(undefined, 'Link saved'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });

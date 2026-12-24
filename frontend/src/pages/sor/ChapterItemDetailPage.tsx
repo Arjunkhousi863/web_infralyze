@@ -27,11 +27,13 @@ import {
   useTestLookups,
 } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
-import { isAdmin } from '@/lib/roles';
+import { CHAPTER_ITEM_DETAIL_WRITE_PERMS, PERM } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { chapterItemTestsService } from '@/services/chapter-item-tests.service';
 import { chapterItemsService } from '@/services/chapter-items.service';
 
@@ -54,9 +56,12 @@ export function ChapterItemDetailPage() {
   const { slug = '', chapterId = '', itemId = '' } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { user, status } = useAuth();
+  const { status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { can, canAny } = usePermissions();
+  const canEditDetails = can(PERM.chapterItemDetailsEdit) || can(PERM.chapterItemDetailsCreate);
+  const canDeleteItem = can(PERM.chapterItemsDelete);
+  const admin = canAny(CHAPTER_ITEM_DETAIL_WRITE_PERMS) || canDeleteItem;
   const { loginOpen, loginNext, closeLogin, openLogin } = useLoginRequired();
   const toast = useToast();
   const client = useQueryClient();
@@ -163,7 +168,7 @@ export function ChapterItemDetailPage() {
     onSuccess: async () => {
       await refresh();
       setEditing(false);
-      toast('Details saved');
+      toast(writeSuccessMessage(undefined, 'Details saved'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -282,8 +287,9 @@ export function ChapterItemDetailPage() {
                   {item.title}
                 </h1>
               </div>
-              {admin && !editing ? (
+              {!editing && (canDeleteItem || canEditDetails) ? (
                 <div className="flex items-center gap-2">
+                  {canDeleteItem ? (
                   <button
                     type="button"
                     aria-label="Delete item"
@@ -298,6 +304,8 @@ export function ChapterItemDetailPage() {
                   >
                     <Trash2 size={16} />
                   </button>
+                  ) : null}
+                  {canEditDetails ? (
                   <button
                     type="button"
                     className="inline-flex h-9 items-center gap-1.5 rounded-md border border-brand px-3 text-sm font-semibold text-brand hover:bg-blue-50"
@@ -306,6 +314,7 @@ export function ChapterItemDetailPage() {
                     <Pencil size={15} />
                     Edit
                   </button>
+                  ) : null}
                 </div>
               ) : null}
             </div>

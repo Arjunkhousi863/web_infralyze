@@ -34,51 +34,145 @@ import { Button } from '@/components/ui/button';
 import { BookmarkButton } from '@/components/workspace/bookmark-button';
 import { useCopyOnDoubleClick } from '@/components/workspace/copy-on-dblclick';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { cn } from '@/lib/cn';
 import { fullName } from '@/lib/format';
+import {
+  PERM,
+  QUIZ_ADMIN_PERMS,
+} from '@/lib/permissions';
 
 const links = [
-  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true, group: 'Main' },
+  {
+    to: '/admin',
+    label: 'Dashboard',
+    icon: LayoutDashboard,
+    end: true,
+    group: 'Main',
+    permission: PERM.analyticsView,
+  },
   { to: '/admin/profile', label: 'Profile', icon: UserRound, group: 'Main' },
-  { to: '/admin/users', label: 'User Management', icon: Users, group: 'Main' },
-  { to: '/admin/roles', label: 'Roles & Permissions', icon: Shield, group: 'Main' },
-  { to: '/admin/reviews', label: 'Change Requests', icon: ClipboardCheck, group: 'Main' },
-  { to: '/admin/billing', label: 'Billing & Plans', icon: CreditCard, group: 'Main' },
-  { to: '/admin/feedback', label: 'Feedback & requests', icon: MessageSquare, group: 'Engagement' },
-  { to: '/admin/contact-messages', label: 'Contact messages', icon: Inbox, group: 'Engagement' },
+  { to: '/admin/users', label: 'User Management', icon: Users, group: 'Main', adminOnly: true },
+  {
+    to: '/admin/roles-permissions',
+    label: 'Roles & Permissions',
+    icon: Shield,
+    group: 'Main',
+    adminOnly: true,
+  },
+  { to: '/admin/reviews', label: 'Change Requests', icon: ClipboardCheck, group: 'Main', adminOnly: true },
+  {
+    to: '/admin/billing',
+    label: 'Billing & Plans',
+    icon: CreditCard,
+    group: 'Main',
+    anyOf: [PERM.billingView, PERM.billingManage],
+  },
+  {
+    to: '/admin/feedback',
+    label: 'Feedback & requests',
+    icon: MessageSquare,
+    group: 'Engagement',
+    anyOf: [PERM.feedbackView, PERM.feedbackManage],
+  },
+  {
+    to: '/admin/contact-messages',
+    label: 'Contact messages',
+    icon: Inbox,
+    group: 'Engagement',
+    anyOf: [PERM.messagesView, PERM.messagesManage],
+  },
   {
     to: '/admin/project-categories',
     label: 'SOR categories',
     icon: FolderKanban,
     group: 'Library',
+    permission: PERM.sorCategoriesManage,
   },
   {
     to: '/admin/chapters',
     label: 'Chapters & items',
     icon: BookOpen,
     group: 'Library',
+    anyOf: [PERM.chaptersCreate, PERM.chaptersEdit, PERM.chaptersDelete],
   },
-  { to: '/admin/labs', label: 'Labs', icon: FlaskConical, group: 'Library' },
-  { to: '/admin/test-types', label: 'Test types', icon: ClipboardList, group: 'Library' },
-  { to: '/admin/test-materials', label: 'Test materials', icon: Boxes, group: 'Library' },
+  {
+    to: '/admin/labs',
+    label: 'Labs',
+    icon: FlaskConical,
+    group: 'Library',
+    anyOf: [PERM.labsCreate, PERM.labsEdit, PERM.labsDelete],
+  },
+  {
+    to: '/admin/test-types',
+    label: 'Test types',
+    icon: ClipboardList,
+    group: 'Library',
+    permission: PERM.testRefsManage,
+  },
+  {
+    to: '/admin/test-materials',
+    label: 'Test materials',
+    icon: Boxes,
+    group: 'Library',
+    permission: PERM.testRefsManage,
+  },
   {
     to: '/admin/construction-operations',
     label: 'Construction operations',
     icon: Hammer,
     group: 'Library',
+    permission: PERM.testRefsManage,
   },
-  { to: '/admin/test-on', label: 'Test on', icon: Target, group: 'Library' },
-  { to: '/admin/circulars', label: 'Circulars', icon: FileText, group: 'Library' },
-  { to: '/admin/circular-categories', label: 'Circular categories', icon: Tags, group: 'Library' },
-  { to: '/admin/circular-issuers', label: 'Circular issuers', icon: Building2, group: 'Library' },
-  { to: '/admin/quiz', label: 'Quiz', icon: CircleHelp, group: 'Library' },
-  { to: '/admin/important-links', label: 'Important links', icon: Link2, group: 'Library' },
+  {
+    to: '/admin/test-on',
+    label: 'Test on',
+    icon: Target,
+    group: 'Library',
+    permission: PERM.testRefsManage,
+  },
+  {
+    to: '/admin/circulars',
+    label: 'Circulars',
+    icon: FileText,
+    group: 'Library',
+    anyOf: [PERM.circularsCreate, PERM.circularsEdit, PERM.circularsDelete],
+  },
+  {
+    to: '/admin/circular-categories',
+    label: 'Circular categories',
+    icon: Tags,
+    group: 'Library',
+    permission: PERM.circularRefsManage,
+  },
+  {
+    to: '/admin/circular-issuers',
+    label: 'Circular issuers',
+    icon: Building2,
+    group: 'Library',
+    permission: PERM.circularRefsManage,
+  },
+  {
+    to: '/admin/quiz',
+    label: 'Quiz',
+    icon: CircleHelp,
+    group: 'Library',
+    anyOf: [...QUIZ_ADMIN_PERMS],
+  },
+  {
+    to: '/admin/important-links',
+    label: 'Important links',
+    icon: Link2,
+    group: 'Library',
+    permission: PERM.importantLinksManage,
+  },
 ];
 
 const collapseKey = 'infralyze.admin_sidebar_collapsed';
 
 export function AdminLayout() {
   const { user, logout } = useAuth();
+  const { can, canAny, allPermissions } = usePermissions();
   const navigate = useNavigate();
   const contentRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -198,7 +292,17 @@ export function AdminLayout() {
               collapsed ? 'space-y-6 px-3 lg:space-y-3 lg:px-2' : 'space-y-6 px-3',
             )}
           >
-            {groups.map((group) => (
+            {groups.map((group) => {
+              const groupLinks = links
+                .filter((link) => link.group === group)
+                .filter((link) => {
+                  if (link.adminOnly) return allPermissions;
+                  if (link.permission) return can(link.permission);
+                  if (link.anyOf) return canAny(link.anyOf);
+                  return true;
+                });
+              if (!groupLinks.length) return null;
+              return (
               <div key={group}>
                 {collapsed ? (
                   <div className="mx-auto mb-2 hidden h-px w-6 bg-line lg:block" aria-hidden="true" />
@@ -212,9 +316,7 @@ export function AdminLayout() {
                   {group}
                 </p>
                 <div className="mt-2 space-y-1">
-                  {links
-                    .filter((link) => link.group === group)
-                    .map((link) => (
+                  {groupLinks.map((link) => (
                       <NavLink
                         key={link.to}
                         to={link.to}
@@ -238,7 +340,8 @@ export function AdminLayout() {
                     ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </nav>
           <div className="shrink-0 border-t border-line p-3">
             <button

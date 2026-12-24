@@ -7,12 +7,14 @@ import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys, useAcceptanceCriteria } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { criteriaPlainText, htmlToCriteriaText } from '@/lib/criteria-document';
 import { lockBodyScroll } from '@/lib/lock-body-scroll';
 import { getErrorMessage } from '@/lib/errors';
-import { isAdmin, isStaff } from '@/lib/roles';
+import { ACCEPTANCE_WRITE_PERMS, PERM } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { testsService } from '@/services/tests.service';
 import type { AcceptanceCriterion } from '@/types/content';
 
@@ -32,9 +34,14 @@ function formatListDate(value?: string) {
 
 export function AcceptanceCriteriaPage() {
   usePageTitle('Acceptance Criteria');
-  const { user, status } = useAuth();
+  const { status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { can, canAny, ready } = usePermissions();
+  const canCreateCriteria = can(PERM.acceptanceCriteriaCreate);
+  const canEditCriteria = can(PERM.acceptanceCriteriaEdit);
+  const canDeleteCriteria = can(PERM.acceptanceCriteriaDelete);
+  const admin = canAny(ACCEPTANCE_WRITE_PERMS);
+  const canAccessCriteria = can(PERM.acceptanceCriteriaAccess) || admin;
   const toast = useToast();
   const client = useQueryClient();
   const query = useAcceptanceCriteria(signedIn, admin);
@@ -72,11 +79,16 @@ export function AcceptanceCriteriaPage() {
         ? testsService.updateCriterion(editingId, input)
         : testsService.createCriterion(input);
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       const wasEditing = Boolean(editingId);
       resetForm();
       await client.invalidateQueries({ queryKey: queryKeys.acceptanceCriteria });
-      toast(wasEditing ? 'Acceptance criteria updated' : 'Acceptance criteria posted');
+      toast(
+        writeSuccessMessage(
+          result,
+          wasEditing ? 'Acceptance criteria updated' : 'Acceptance criteria posted',
+        ),
+      );
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -167,7 +179,7 @@ export function AcceptanceCriteriaPage() {
     }
   }
 
-  if (status === 'loading') {
+  if (status === 'loading' || !ready) {
     return (
       <div className="grid min-h-[50vh] place-items-center text-sm font-semibold text-muted">
         <span className="inline-flex items-center gap-2">
@@ -178,7 +190,7 @@ export function AcceptanceCriteriaPage() {
     );
   }
 
-  if (!signedIn || !isStaff(user?.role)) {
+  if (!signedIn || !canAccessCriteria) {
     return <Navigate to="/standard-materials" replace />;
   }
 
@@ -189,7 +201,7 @@ export function AcceptanceCriteriaPage() {
         A shared library of acceptance criteria, posted by everyone in your organization.
       </p>
 
-      {admin ? (
+      {(canCreateCriteria || (editingId && canEditCriteria)) ? (
         <form
           className="mt-4 rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5"
           onSubmit={(event) => {
@@ -295,9 +307,10 @@ export function AcceptanceCriteriaPage() {
                       {admin ? (
                         <td className="whitespace-nowrap px-4 py-3">{formatListDate(item.created_at)}</td>
                       ) : null}
-                      {admin ? (
+                      {canEditCriteria || canDeleteCriteria ? (
                         <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
                           <div className="flex items-center justify-end gap-2">
+                            {canEditCriteria ? (
                             <button
                               type="button"
                               className="text-slate-400 hover:text-brand"
@@ -306,6 +319,8 @@ export function AcceptanceCriteriaPage() {
                             >
                               <Pencil size={15} />
                             </button>
+                            ) : null}
+                            {canDeleteCriteria ? (
                             <button
                               type="button"
                               className="text-slate-400 hover:text-rose-600"
@@ -316,6 +331,7 @@ export function AcceptanceCriteriaPage() {
                             >
                               <Trash2 size={15} />
                             </button>
+                            ) : null}
                           </div>
                         </td>
                       ) : null}

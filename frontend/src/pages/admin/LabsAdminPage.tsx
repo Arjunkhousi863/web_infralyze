@@ -8,7 +8,10 @@ import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { queryKeys, useAdminLabs } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useToast } from '@/hooks/use-toast';
+import { PERM } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import { labTypeLabel, wordCount } from '@/lib/lab';
@@ -62,13 +65,17 @@ export function LabsAdminPage() {
     lab_type: labType,
   });
   const toast = useToast();
+  const { can } = usePermissions();
+  const canCreate = can(PERM.labsCreate);
+  const canEdit = can(PERM.labsEdit);
+  const canDelete = can(PERM.labsDelete);
   const client = useQueryClient();
   const words = wordCount(form.description);
   const searchActive = Boolean(search.trim());
   const typeFilterActive = labType !== 'all';
   const paginationActive = false;
   const reorderLocked = searchActive || typeFilterActive || paginationActive;
-  const canReorder = !reorderLocked && !reordering;
+  const canReorder = canEdit && !reorderLocked && !reordering;
 
   async function refresh() {
     await client.invalidateQueries({ queryKey: ['admin', 'labs'] });
@@ -164,10 +171,10 @@ export function LabsAdminPage() {
       if (editing) return labsService.update(editing.id, payload);
       return labsService.create(payload);
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       closeModal();
       await refresh();
-      toast(editing ? 'Lab updated' : 'Lab added');
+      toast(writeSuccessMessage(result, editing ? 'Lab updated' : 'Lab added'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -214,7 +221,7 @@ export function LabsAdminPage() {
             Manage the public labs directory. Search and filter by government or private.
           </p>
         </div>
-        <Button onClick={startCreate}>Add lab</Button>
+        {canCreate ? <Button onClick={startCreate}>Add lab</Button> : null}
       </div>
 
       <div className="mt-5">
@@ -349,13 +356,17 @@ export function LabsAdminPage() {
                         <Eye size={15} />
                         View
                       </Button>
+                      {canEdit ? (
                       <Button size="sm" variant="secondary" onClick={() => startEdit(lab)}>
                         Edit
                       </Button>
+                      ) : null}
+                      {canDelete ? (
                       <Button size="sm" variant="dangerOutline" onClick={() => confirmDelete(lab)}>
                         <Trash2 size={15} />
                         Delete
                       </Button>
+                      ) : null}
                     </div>
                   </li>
                 );

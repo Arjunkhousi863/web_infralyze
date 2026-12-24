@@ -6,10 +6,12 @@ import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys, useMasterTests, useTestLookups } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
-import { isAdmin, isStaff } from '@/lib/roles';
+import { PERM, TEST_WRITE_PERMS } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { testsService } from '@/services/tests.service';
 import type { MasterTest, TestLookup, TestMaterial } from '@/types/content';
 
@@ -44,9 +46,14 @@ function idsForNames(options: Array<{ id: string; name: string }>, names: string
 
 export function MasterTestsPage() {
   usePageTitle('Master Tests');
-  const { user, status } = useAuth();
+  const { status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { can, canAny, ready } = usePermissions();
+  const canCreateTests = can(PERM.testsCreate);
+  const canEditTests = can(PERM.testsEdit);
+  const canDeleteTests = can(PERM.testsDelete);
+  const admin = canAny(TEST_WRITE_PERMS);
+  const canAccessTests = can(PERM.testsAccess) || admin;
   const toast = useToast();
   const client = useQueryClient();
   const tests = useMasterTests(signedIn, admin);
@@ -121,11 +128,11 @@ export function MasterTestsPage() {
       };
       return editingId ? testsService.updateTest(editingId, input) : testsService.createTest(input);
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       const wasEditing = Boolean(editingId);
       resetForm();
       await client.invalidateQueries({ queryKey: queryKeys.masterTests });
-      toast(wasEditing ? 'Test updated' : 'Test posted');
+      toast(writeSuccessMessage(result, wasEditing ? 'Test updated' : 'Test posted'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -190,7 +197,7 @@ export function MasterTestsPage() {
     Boolean(name.trim() && typeId && testOnId && method.trim()) &&
     (operationMode ? operationIds.length > 0 : materialIds.length > 0);
 
-  if (status === 'loading') {
+  if (status === 'loading' || !ready) {
     return (
       <div className="grid min-h-[50vh] place-items-center text-sm font-semibold text-muted">
         <span className="inline-flex items-center gap-2">
@@ -201,7 +208,7 @@ export function MasterTestsPage() {
     );
   }
 
-  if (!signedIn || !isStaff(user?.role)) {
+  if (!signedIn || !canAccessTests) {
     return <Navigate to="/standard-materials" replace />;
   }
 
@@ -212,7 +219,7 @@ export function MasterTestsPage() {
         Lab and field tests shared with everyone in your organization.
       </p>
 
-      {admin ? (
+      {(canCreateTests || (editingId && canEditTests)) ? (
         <form
           className="mt-2 rounded-xl border border-line bg-white p-3 shadow-sm"
           onSubmit={(event) => {
@@ -422,9 +429,10 @@ export function MasterTestsPage() {
                         <td className="whitespace-nowrap px-2.5 py-1.5">{formatListDate(item.created_at)}</td>
                       ) : null}
                       <td className="px-2.5 py-1.5">{item.posted_by}</td>
-                      {admin ? (
+                      {canEditTests || canDeleteTests ? (
                         <td className="px-2.5 py-1.5">
                           <div className="flex items-center justify-end gap-2">
+                            {canEditTests ? (
                             <button
                               type="button"
                               className="text-muted hover:text-brand"
@@ -433,6 +441,8 @@ export function MasterTestsPage() {
                             >
                               <Pencil size={15} />
                             </button>
+                            ) : null}
+                            {canDeleteTests ? (
                             <button
                               type="button"
                               className="text-muted hover:text-rose-600"
@@ -443,6 +453,7 @@ export function MasterTestsPage() {
                             >
                               <Trash2 size={15} />
                             </button>
+                            ) : null}
                           </div>
                         </td>
                       ) : null}

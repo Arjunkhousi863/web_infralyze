@@ -7,6 +7,7 @@ import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
+import { writeSuccessMessage } from '@/lib/writes';
 
 export type LookupRecord = {
   id: string;
@@ -110,7 +111,7 @@ export function CircularLookupAdmin({
       setDraft('');
       setDraftStandard(true);
       await invalidate();
-      toast(`${recordLabel} added`);
+      toast(writeSuccessMessage(undefined, `${recordLabel} added`));
       addInputRef.current?.focus();
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
@@ -133,7 +134,7 @@ export function CircularLookupAdmin({
       setEditName('');
       setEditStandard(true);
       await invalidate();
-      toast(`${recordLabel} updated`);
+      toast(writeSuccessMessage(undefined, `${recordLabel} updated`));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });

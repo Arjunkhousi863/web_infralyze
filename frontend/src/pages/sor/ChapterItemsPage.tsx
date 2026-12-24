@@ -16,11 +16,13 @@ import {
 } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
+import { usePermissions } from '@/hooks/use-permissions';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
-import { isAdmin } from '@/lib/roles';
+import { CHAPTER_ITEM_DETAIL_WRITE_PERMS, CHAPTER_ITEM_WRITE_PERMS, PERM } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { chapterItemsService } from '@/services/chapter-items.service';
 import type { ChapterItem } from '@/types/content';
 
@@ -72,9 +74,15 @@ function formFromItem(item: ChapterItem): FormState {
 export function ChapterItemsPage() {
   const { slug = '', chapterId = '' } = useParams();
   const navigate = useNavigate();
-  const { user, status } = useAuth();
-  const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { status } = useAuth();
+  const { can, canAny } = usePermissions();
+  const canManageItems = can('chapter_items.manage');
+  const canCreateItems = can(PERM.chapterItemsCreate) || canManageItems;
+  const canEditItems = can(PERM.chapterItemsEdit) || canManageItems;
+  const canDeleteItems = can(PERM.chapterItemsDelete) || canManageItems;
+  const canSeeDateAdded = can(PERM.chapterItemsSeeDateAdded);
+  const canManageDetails = canAny(CHAPTER_ITEM_DETAIL_WRITE_PERMS);
+  const admin = canAny(CHAPTER_ITEM_WRITE_PERMS);
   const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
   const toast = useToast();
   const client = useQueryClient();
@@ -187,11 +195,11 @@ export function ChapterItemsPage() {
         data_version: 1,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       const wasEditing = Boolean(editing);
       resetForm();
       await refresh();
-      toast(wasEditing ? 'Item updated' : 'Item added');
+      toast(writeSuccessMessage(result, wasEditing ? 'Item updated' : 'Item added'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -201,7 +209,7 @@ export function ChapterItemsPage() {
     onSuccess: async (_result, id) => {
       if (editing?.id === id) resetForm();
       await refresh();
-      toast('Item deleted');
+      toast(writeSuccessMessage(undefined, 'Item deleted'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -323,7 +331,7 @@ export function ChapterItemsPage() {
               </h1>
             </div>
 
-            {admin ? (
+            {(canCreateItems || (editing && canEditItems)) ? (
               <form
                 className="mt-5 rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5"
                 onSubmit={(event) => {
@@ -460,13 +468,13 @@ export function ChapterItemsPage() {
                     <table className="w-full min-w-[56rem] text-left text-sm">
                       <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-muted">
                         <tr>
-                          {admin ? <th className="w-10 px-2 py-3" /> : null}
+                          {canEditItems ? <th className="w-10 px-2 py-3" /> : null}
                           <th className="whitespace-nowrap px-3 py-3">Item #</th>
                           <th className="px-3 py-3">Title</th>
                           <th className="px-3 py-3">Description</th>
                           <th className="whitespace-nowrap px-3 py-3">Unit</th>
                           <th className="whitespace-nowrap px-3 py-3">Rate</th>
-                          {admin ? (
+                          {canSeeDateAdded ? (
                             <th className="whitespace-nowrap px-3 py-3">Date added</th>
                           ) : null}
                           {admin ? (
@@ -482,10 +490,10 @@ export function ChapterItemsPage() {
                           return (
                             <tr
                               key={item.id}
-                              draggable={admin && !reordering && !search.trim()}
+                              draggable={canEditItems && !reordering && !search.trim()}
                               onClick={() => openItem(item)}
                               onDragStart={(event) => {
-                                if (!admin || !dragAllowed.current) {
+                                if (!canEditItems || !dragAllowed.current) {
                                   event.preventDefault();
                                   return;
                                 }
@@ -494,7 +502,7 @@ export function ChapterItemsPage() {
                                 event.dataTransfer.setData('text/plain', item.id);
                               }}
                               onDragOver={(event) => {
-                                if (!admin) return;
+                                if (!canEditItems) return;
                                 event.preventDefault();
                                 event.dataTransfer.dropEffect = 'move';
                                 if (overId !== item.id) setOverId(item.id);
@@ -503,7 +511,7 @@ export function ChapterItemsPage() {
                                 if (overId === item.id) setOverId(null);
                               }}
                               onDrop={(event) => {
-                                if (!admin) return;
+                                if (!canEditItems) return;
                                 event.preventDefault();
                                 const fromId = event.dataTransfer.getData('text/plain') || dragId;
                                 dragAllowed.current = false;
@@ -522,7 +530,7 @@ export function ChapterItemsPage() {
                                 isOver && 'bg-brand/5',
                               )}
                             >
-                              {admin ? (
+                              {canEditItems ? (
                                 <td
                                   className="px-2 py-3"
                                   onClick={(event) => event.stopPropagation()}
@@ -558,7 +566,7 @@ export function ChapterItemsPage() {
                               <td className="whitespace-nowrap px-3 py-3 font-medium">
                                 {formatRate(item.rate)}
                               </td>
-                              {admin ? (
+                              {canSeeDateAdded ? (
                                 <td className="whitespace-nowrap px-3 py-3 text-muted">
                                   {formatAddedDate(item.created_at)}
                                 </td>
@@ -578,8 +586,7 @@ export function ChapterItemsPage() {
                                   >
                                     <Eye size={15} />
                                   </button>
-                                  {admin ? (
-                                    <>
+                                  {canManageDetails ? (
                                       <button
                                         type="button"
                                         aria-label={`Manage tests for ${item.item_number}`}
@@ -593,6 +600,8 @@ export function ChapterItemsPage() {
                                       >
                                         <FlaskConical size={15} />
                                       </button>
+                                  ) : null}
+                                  {canEditItems ? (
                                       <button
                                         type="button"
                                         aria-label={`Edit ${item.item_number}`}
@@ -601,6 +610,8 @@ export function ChapterItemsPage() {
                                       >
                                         <Pencil size={15} />
                                       </button>
+                                  ) : null}
+                                  {canCreateItems ? (
                                       <button
                                         type="button"
                                         aria-label={`Copy ${item.item_number}`}
@@ -609,6 +620,8 @@ export function ChapterItemsPage() {
                                       >
                                         <Copy size={15} />
                                       </button>
+                                  ) : null}
+                                  {canDeleteItems ? (
                                       <button
                                         type="button"
                                         aria-label={`Delete ${item.item_number}`}
@@ -623,7 +636,6 @@ export function ChapterItemsPage() {
                                       >
                                         <Trash2 size={15} />
                                       </button>
-                                    </>
                                   ) : null}
                                 </div>
                               </td>

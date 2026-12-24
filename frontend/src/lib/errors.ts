@@ -26,9 +26,22 @@ export function getErrorMessage(error: unknown): string {
   if (!error.response) return 'Cannot reach the server. Check that it is running.';
   if (error.response.status === 401)
     return 'Those details were rejected, or the session has expired.';
-  if (error.response.status === 403) return 'Your account cannot open that section.';
+  if (error.response.status === 403) {
+    const code = permissionErrorCode(detail);
+    if (code === 'PERMISSION_DENIED') return "You don't have permission for this action";
+    if (code === 'REVIEW_REQUIRED') {
+      return 'This screen needs the Bypass review permission for your role.';
+    }
+    return 'Your account cannot open that section.';
+  }
   if (error.response.status === 422) return 'Check the form and try again.';
   return 'Something went wrong. Try again.';
+}
+
+function permissionErrorCode(detail: unknown): string {
+  if (!detail || typeof detail !== 'object') return '';
+  const code = (detail as { code?: unknown }).code;
+  return typeof code === 'string' ? code : '';
 }
 
 export function isUnauthorized(error: unknown): boolean {

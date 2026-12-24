@@ -7,7 +7,9 @@ import { QueryState } from '@/components/ui/query-state';
 import { feedbackStatuses, feedbackStatusLabel } from '@/config/site';
 import { useAdminContactMessages } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useToast } from '@/hooks/use-toast';
+import { PERM } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
@@ -25,6 +27,8 @@ function statusTone(status: string): 'warning' | 'brand' | 'success' | 'neutral'
 
 export function ContactMessagesAdminPage() {
   usePageTitle('Contact messages');
+  const { can } = usePermissions();
+  const canManage = can(PERM.messagesManage);
   const [status, setStatus] = useState<(typeof statusFilters)[number]>('all');
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const query = useAdminContactMessages({
@@ -127,6 +131,7 @@ export function ContactMessagesAdminPage() {
                     {item.submitted_by ? (
                       <p className="mt-2 text-xs font-semibold text-muted">Sent while signed in</p>
                     ) : null}
+                    {canManage ? (
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <label className="text-sm font-semibold text-muted">
                         <span className="sr-only">Status for {item.subject}</span>
@@ -178,6 +183,7 @@ export function ContactMessagesAdminPage() {
                         </Button>
                       )}
                     </div>
+                    ) : null}
                   </article>
                 );
               })}

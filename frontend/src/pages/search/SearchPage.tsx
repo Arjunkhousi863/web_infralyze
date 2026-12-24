@@ -5,7 +5,9 @@ import { Badge } from '@/components/ui/badge';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
-import { isAdmin, isStaff } from '@/lib/roles';
+import { usePermissions } from '@/hooks/use-permissions';
+import { ADMIN_DESK_PERMS, PERM } from '@/lib/permissions';
+import { isStaff } from '@/lib/roles';
 import { globalKindLabel, searchSite } from '@/services/global-search';
 
 export function SearchPage() {
@@ -14,8 +16,9 @@ export function SearchPage() {
   const q = params.get('q') ?? '';
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
-  const staff = signedIn && isStaff(user?.role);
+  const { can, canAny } = usePermissions();
+  const admin = canAny(ADMIN_DESK_PERMS);
+  const staff = (signedIn && isStaff(user?.role)) || can(PERM.testsAccess);
   const query = useQuery({
     queryKey: ['global-search', q, signedIn, admin, staff],
     queryFn: () => searchSite(q, { signedIn, admin, staff }),

@@ -86,6 +86,7 @@ export const queryKeys = {
   adminUsers: (role: string, search: string) => ['admin', 'users', role, search] as const,
   adminRolePermissions: ['admin', 'role-permissions'] as const,
   myRolePermissions: ['role-permissions', 'me'] as const,
+  publicRolePermissions: ['role-permissions', 'public'] as const,
   changeRequests: (params: ChangeRequestListParams = {}) =>
     [
       'change-requests',

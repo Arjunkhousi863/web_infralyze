@@ -13,6 +13,7 @@ import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
+import { writeSuccessMessage } from '@/lib/writes';
 import { projectCategoriesService } from '@/services/project-categories.service';
 import type { ProjectCategory } from '@/types/content';
 
@@ -101,11 +102,11 @@ export function ProjectCategoriesAdminPage() {
       if (editingId) return projectCategoriesService.update(editingId, payload);
       return projectCategoriesService.create(payload);
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       const wasEditing = Boolean(editingId);
       resetForm();
       await invalidate();
-      toast(wasEditing ? 'SOR category updated' : 'SOR category added');
+      toast(writeSuccessMessage(result, wasEditing ? 'SOR category updated' : 'SOR category added'));
       nameRef.current?.focus();
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),

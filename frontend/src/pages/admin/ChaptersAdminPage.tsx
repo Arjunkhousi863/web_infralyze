@@ -5,10 +5,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { QueryState } from '@/components/ui/query-state';
 import { projectCategoryIcon } from '@/config/project-category-icons';
-import { useAdminProjectCategories, useChapters } from '@/hooks/queries';
+import { useChapters, useProjectCategories } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
+import { PERM } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { chaptersService } from '@/services/chapters.service';
 import type { Chapter, ProjectCategory } from '@/types/content';
 
@@ -33,7 +36,7 @@ function sortedCategories(items: ProjectCategory[]) {
 export function ChaptersAdminPage() {
   const { categoryId = '' } = useParams();
   const navigate = useNavigate();
-  const categories = useAdminProjectCategories();
+  const categories = useProjectCategories();
   const selected = categories.data?.find((item) => item.id === categoryId);
   usePageTitle(selected ? `${selected.name} chapters` : 'Chapters');
 
@@ -113,6 +116,11 @@ export function ChaptersAdminPage() {
 
 function ChapterManager({ category }: { category: ProjectCategory }) {
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManage = can('chapters.manage');
+  const canCreate = can(PERM.chaptersCreate) || canManage;
+  const canEdit = can(PERM.chaptersEdit) || canManage;
+  const canDelete = can(PERM.chaptersDelete) || canManage;
   const client = useQueryClient();
   const chapters = useChapters(true, true, category.id);
   const [form, setForm] = useState<FormState>(blankForm());
@@ -172,11 +180,11 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
         data_version: 1,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       const wasEditing = Boolean(editing);
       resetForm();
       await refresh();
-      toast(wasEditing ? 'Chapter updated' : 'Chapter added');
+      toast(writeSuccessMessage(result, wasEditing ? 'Chapter updated' : 'Chapter added'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -186,7 +194,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
     onSuccess: async (_result, id) => {
       if (editing?.id === id) resetForm();
       await refresh();
-      toast('Chapter deleted');
+      toast(writeSuccessMessage(undefined, 'Chapter deleted'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -218,6 +226,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
         control tests (SORs → Chapters → Items → Tests).
       </p>
 
+      {(canCreate || (editing && canEdit)) ? (
       <form
         className="mt-5 rounded-3xl border border-line bg-white p-5 sm:p-6"
         onSubmit={(event) => {
@@ -292,6 +301,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
           ) : null}
         </div>
       </form>
+      ) : null}
 
       <div className="mt-5 rounded-3xl border border-line bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -344,6 +354,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
                           >
                             Items
                           </Link>
+                          {canEdit ? (
                           <button
                             type="button"
                             aria-label={`Edit ${chapter.title}`}
@@ -352,6 +363,8 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
                           >
                             <Pencil size={16} />
                           </button>
+                          ) : null}
+                          {canDelete ? (
                           <button
                             type="button"
                             aria-label={`Delete ${chapter.title}`}
@@ -366,6 +379,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
                           >
                             <Trash2 size={16} />
                           </button>
+                          ) : null}
                         </div>
                       </td>
                     </tr>

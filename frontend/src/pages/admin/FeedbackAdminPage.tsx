@@ -11,7 +11,9 @@ import {
 } from '@/config/site';
 import { useAdminFeedback } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useToast } from '@/hooks/use-toast';
+import { PERM } from '@/lib/permissions';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
@@ -38,6 +40,8 @@ export function FeedbackAdminPage() {
     type: type === 'all' ? 'all' : type,
   });
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManage = can(PERM.feedbackManage);
   const client = useQueryClient();
 
   async function refresh() {
@@ -139,6 +143,7 @@ export function FeedbackAdminPage() {
                     {item.submitted_by ? (
                       <p className="mt-2 text-xs font-semibold text-muted">Sent while signed in</p>
                     ) : null}
+                    {canManage ? (
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                       <label className="text-sm font-semibold text-muted">
                         <span className="sr-only">Status for {item.name}</span>
@@ -190,6 +195,7 @@ export function FeedbackAdminPage() {
                         </Button>
                       )}
                     </div>
+                    ) : null}
                   </article>
                 );
               })}

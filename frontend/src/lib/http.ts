@@ -43,6 +43,7 @@ const optionalAuthPaths = [
   '/api/v1/user/circular-issuers',
   '/api/v1/user/billing/plans',
   '/api/v1/user/billing/checkout-config',
+  '/api/v1/role-permissions',
 ];
 
 function isPublicAuth(url?: string): boolean {
@@ -57,6 +58,9 @@ function isLogoutRequest(url?: string): boolean {
 
 function isOptionalAuth(url?: string): boolean {
   if (!url) return false;
+  if (url === '/api/v1/role-permissions' || url.startsWith('/api/v1/role-permissions?')) {
+    return true;
+  }
   return optionalAuthPaths.some((part) => url.startsWith(part));
 }
 

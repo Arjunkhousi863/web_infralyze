@@ -2,6 +2,8 @@ import { Mail, MapPin, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/components/brand/logo';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
+import { PERM } from '@/lib/permissions';
 import { isStaff } from '@/lib/roles';
 
 const company = [
@@ -14,14 +16,17 @@ const company = [
 
 export function SiteFooter() {
   const { user, status } = useAuth();
+  const { can, catalogHas, ready } = usePermissions();
   const staff = status === 'authenticated' && isStaff(user?.role);
+  const canTests = can(PERM.testsAccess) || can(PERM.acceptanceCriteriaAccess);
+  const canLabs = !ready || !catalogHas(PERM.labsView) || can(PERM.labsView);
   const library = [
     { label: 'SORs', to: '/sors' },
     { label: 'Circulars', to: '/circulars' },
-    staff
+    canTests || staff
       ? { label: 'Tests', to: '/tests' }
       : { label: 'Construction Materials', to: '/standard-materials' },
-    { label: 'Labs', to: '/labs' },
+    ...(canLabs ? [{ label: 'Labs', to: '/labs' }] : []),
     { label: 'Pricing', to: '/plans', dividerBefore: true },
   ];
   const columns = [

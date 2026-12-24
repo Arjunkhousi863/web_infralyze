@@ -5,15 +5,18 @@ import { Breadcrumbs, Container, PageHeader } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useChapters, useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { usePageTitle } from '@/hooks/use-page-title';
-import { isAdmin } from '@/lib/roles';
+import { CHAPTER_WRITE_PERMS, PERM } from '@/lib/permissions';
 
 export function ChaptersPage() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
-  const { user, status } = useAuth();
-  const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { status } = useAuth();
+  const { can, canAny } = usePermissions();
+  const canManageChapters = canAny(CHAPTER_WRITE_PERMS);
+  const showDescription = can(PERM.chaptersSeeDescription);
+  const showDateAdded = can(PERM.chaptersSeeDateAdded);
   const categories = useProjectCategories();
   const category = categories.data?.find((item) => item.slug === slug);
   const chapters = useChapters(
@@ -64,7 +67,7 @@ export function ChaptersPage() {
             error={chapters.error}
             onRetry={() => void chapters.refetch()}
           >
-            {admin && category ? (
+            {canManageChapters && category ? (
               <p className="mb-3 text-sm">
                 <Link
                   to={`/admin/chapters/${category.id}`}
@@ -101,6 +104,10 @@ export function ChaptersPage() {
                       <tr>
                         <th className="whitespace-nowrap px-4 py-3">Chapter no.</th>
                         <th className="px-4 py-3">Chapter name</th>
+                        {showDescription ? <th className="px-4 py-3">Description</th> : null}
+                        {showDateAdded ? (
+                          <th className="whitespace-nowrap px-4 py-3">Date added</th>
+                        ) : null}
                       </tr>
                     </thead>
                     <tbody>
@@ -114,6 +121,22 @@ export function ChaptersPage() {
                             {chapter.chapter_number}
                           </td>
                           <td className="px-4 py-3 font-medium text-brand">{chapter.title}</td>
+                          {showDescription ? (
+                            <td className="px-4 py-3 text-muted">
+                              {chapter.description?.trim() || '—'}
+                            </td>
+                          ) : null}
+                          {showDateAdded ? (
+                            <td className="whitespace-nowrap px-4 py-3 text-muted">
+                              {chapter.created_at
+                                ? new Intl.DateTimeFormat('en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    year: 'numeric',
+                                  }).format(new Date(chapter.created_at))
+                                : '—'}
+                            </td>
+                          ) : null}
                         </tr>
                       ))}
                     </tbody>

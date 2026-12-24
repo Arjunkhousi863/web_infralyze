@@ -1,60 +1,31 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { QueryState } from '@/components/ui/query-state';
+import { EmptyState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys, useAdminRolePermissions } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
+import { isBypassReviewPermission } from '@/lib/permissions';
 import { rolePermissionsService } from '@/services/role-permissions.service';
 import type {
   EditableRole,
   RolePermissionGrants,
   RolePermissionItem,
+  RolePermissionSection,
+  RolePermissionsPayload,
 } from '@/types/role-permissions';
 
 const EDITABLE_ROLES: EditableRole[] = ['guest', 'viewer', 'consumer', 'maintainer'];
 const DISPLAY_ROLES = [...EDITABLE_ROLES, 'admin'] as const;
 
-/** Display-only options guests may be granted (by API key or label). */
-const GUEST_EDITABLE = new Set(
-  [
-    'browse_labs',
-    'browse labs',
-    'browse labs (also shows the labs nav link)',
-    'see_chapter_descriptions',
-    'see chapter descriptions',
-    'see chapter descriptions in the list',
-    'see_chapter_date_added',
-    'see chapter date added',
-    'see chapter "date added"',
-    'see_chapter_item_date_added',
-    'see chapter item date added',
-    'see chapter item "date added"',
-  ].map((value) => normalizePermissionKey(value)),
-);
-
-function normalizePermissionKey(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-    .replace(/[“”"]/g, '"')
-    .replace(/\s+/g, ' ');
-}
+const BYPASS_NOTE =
+  'Without this, edits by this role wait for admin approval. Some screens (Labs, Circulars, reference lists, Project Categories, Quiz Questions, Feedback, Messages) need it to save at all.';
 
 function roleLabel(role: string): string {
   return role.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function permissionLabel(permission: string): string {
-  const trimmed = permission.trim();
-  if (!trimmed) return permission;
-  if (/\s/.test(trimmed) || /[A-Z]/.test(trimmed)) return trimmed;
-  return trimmed
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function cloneGrants(grants: RolePermissionGrants): RolePermissionGrants {
@@ -63,36 +34,6 @@ function cloneGrants(grants: RolePermissionGrants): RolePermissionGrants {
     next[role] = [...(grants[role] ?? [])];
   }
   return next;
-}
-
-function samePermissionLists(a: string[] = [], b: string[] = []): boolean {
-  if (a.length !== b.length) return false;
-  const left = [...a].sort();
-  const right = [...b].sort();
-  return left.every((value, index) => value === right[index]);
-}
-
-function grantsEqual(a: RolePermissionGrants, b: RolePermissionGrants): boolean {
-  return EDITABLE_ROLES.every((role) => samePermissionLists(a[role], b[role]));
-}
-
-function groupPermissions(items: RolePermissionItem[]) {
-  const order: string[] = [];
-  const map = new Map<string, RolePermissionItem[]>();
-  for (const item of items) {
-    const group = item.group?.trim() || 'Other';
-    if (!map.has(group)) {
-      map.set(group, []);
-      order.push(group);
-    }
-    map.get(group)!.push(item);
-  }
-  return order.map((group) => ({ group, items: map.get(group)! }));
-}
-
-function isGuestEditable(permission: string, guestGrants: string[]): boolean {
-  if (guestGrants.includes(permission)) return true;
-  return GUEST_EDITABLE.has(normalizePermissionKey(permission));
 }
 
 function hasGrant(grants: RolePermissionGrants, role: string, permission: string): boolean {
@@ -111,84 +52,122 @@ function toggleGrant(
   return { ...grants, [role]: [...current] };
 }
 
+function matchesSearch(
+  needle: string,
+  section: RolePermissionSection,
+  item: RolePermissionItem,
+): boolean {
+  if (!needle) return true;
+  return [section.label, section.description, section.key, item.label, item.permission, item.description, item.group]
+    .join(' ')
+    .toLowerCase()
+    .includes(needle);
+}
+
+function guestAllowedPermissions(sectionItems: RolePermissionItem[]): string[] {
+  return sectionItems.filter((item) => item.guest_allowed).map((item) => item.permission);
+}
+
 export function RolesPermissionsAdminPage() {
   usePageTitle('Roles & Permissions');
   const query = useAdminRolePermissions();
   const toast = useToast();
   const client = useQueryClient();
-  const [draft, setDraft] = useState<RolePermissionGrants>({});
-  const [baseline, setBaseline] = useState<RolePermissionGrants>({});
-  const [defaults, setDefaults] = useState<RolePermissionGrants | null>(null);
+  const [search, setSearch] = useState('');
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [grants, setGrants] = useState<RolePermissionGrants>({});
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  const payload = query.data;
+  const sections = payload?.sections ?? [];
+  const allItems = payload?.permissions ?? [];
 
   useEffect(() => {
-    if (!query.data) return;
-    const next = cloneGrants(query.data.grants);
-    setDraft(next);
-    setBaseline(cloneGrants(query.data.grants));
-  }, [query.data]);
+    if (!payload) return;
+    setGrants(cloneGrants(payload.grants));
+  }, [payload]);
 
-  const dirty = useMemo(() => !grantsEqual(draft, baseline), [draft, baseline]);
-  const groups = useMemo(
-    () => groupPermissions(query.data?.permissions ?? []),
-    [query.data?.permissions],
-  );
+  const visibleSections = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return sections
+      .map((section) => ({
+        ...section,
+        permissions: section.permissions.filter((item) => matchesSearch(needle, section, item)),
+      }))
+      .filter((section) => section.permissions.length > 0);
+  }, [search, sections]);
 
-  const save = useMutation({
-    mutationFn: async () => {
-      let latest = query.data;
-      for (const role of EDITABLE_ROLES) {
-        if (samePermissionLists(draft[role], baseline[role])) continue;
-        latest = await rolePermissionsService.adminSave({
-          role,
-          permissions: draft[role] ?? [],
-        });
-      }
-      return latest;
+  const allCollapsed =
+    visibleSections.length > 0 && visibleSections.every((section) => collapsed[section.key]);
+
+  function applyPayload(next: RolePermissionsPayload) {
+    client.setQueryData(queryKeys.adminRolePermissions, next);
+    setGrants(cloneGrants(next.grants));
+  }
+
+  const toggle = useMutation({
+    mutationFn: (input: { role: EditableRole; permission: string; granted: boolean }) =>
+      rolePermissionsService.adminToggle(input),
+    onMutate: async (input) => {
+      const previous = cloneGrants(grants);
+      setGrants((current) => toggleGrant(current, input.role, input.permission, input.granted));
+      setBusyKey(`${input.role}:${input.permission}`);
+      return { previous };
     },
-    onSuccess: async (latest) => {
-      if (latest) {
-        client.setQueryData(queryKeys.adminRolePermissions, latest);
-        const next = cloneGrants(latest.grants);
-        setDraft(next);
-        setBaseline(cloneGrants(latest.grants));
-      } else {
-        await client.invalidateQueries({ queryKey: queryKeys.adminRolePermissions });
-      }
-      toast('Permissions saved');
+    onSuccess: (next) => applyPayload(next),
+    onError: (error, _input, context) => {
+      if (context?.previous) setGrants(context.previous);
+      toast(getErrorMessage(error), 'error');
     },
-    onError: (error) => toast(getErrorMessage(error), 'error'),
+    onSettled: () => setBusyKey(null),
+  });
+
+  const bulk = useMutation({
+    mutationFn: (input: { role: EditableRole; permissions: string[] }) =>
+      rolePermissionsService.adminBulk({ grants: { [input.role]: input.permissions } }),
+    onMutate: async (input) => {
+      const previous = cloneGrants(grants);
+      setGrants((current) => ({ ...current, [input.role]: [...input.permissions] }));
+      setBusyKey(`bulk:${input.role}`);
+      return { previous };
+    },
+    onSuccess: (next) => applyPayload(next),
+    onError: (error, _input, context) => {
+      if (context?.previous) setGrants(context.previous);
+      toast(getErrorMessage(error), 'error');
+    },
+    onSettled: () => setBusyKey(null),
   });
 
   const reset = useMutation({
-    mutationFn: async () => {
-      if (defaults) return cloneGrants(defaults);
-
-      const previous = cloneGrants(baseline);
-      const result = await rolePermissionsService.adminReset();
-      const filled = cloneGrants(result.grants);
-
-      // API may persist defaults; put the previous grants back so only Save applies.
-      for (const role of EDITABLE_ROLES) {
-        if (!samePermissionLists(previous[role], filled[role])) {
-          await rolePermissionsService.adminSave({
-            role,
-            permissions: previous[role] ?? [],
-          });
-        }
-      }
-
-      setDefaults(filled);
-      return filled;
-    },
-    onSuccess: (filled) => {
-      setDraft(cloneGrants(filled));
-      toast('Defaults loaded into the table. Save to apply.');
+    mutationFn: (role?: EditableRole) => rolePermissionsService.adminReset(role),
+    onSuccess: async (result) => {
+      await query.refetch();
+      toast(result.message || 'Permissions reset to defaults');
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
 
-  function cancelChanges() {
-    setDraft(cloneGrants(baseline));
+  function confirmReset(role?: EditableRole) {
+    const label = role ? roleLabel(role) : 'every role';
+    const confirmed = window.confirm(
+      role
+        ? `Reset ${label} permissions to defaults?`
+        : 'Reset permissions for every role to defaults?',
+    );
+    if (confirmed) reset.mutate(role);
+  }
+
+  function selectAll(role: EditableRole) {
+    const allowed =
+      role === 'guest'
+        ? guestAllowedPermissions(allItems)
+        : allItems.map((item) => item.permission);
+    bulk.mutate({ role, permissions: allowed });
+  }
+
+  function clearAll(role: EditableRole) {
+    bulk.mutate({ role, permissions: [] });
   }
 
   return (
@@ -204,131 +183,266 @@ export function RolesPermissionsAdminPage() {
         <li>Guests are signed-out visitors and can only be given display options.</li>
       </ul>
 
-      <QueryState
-        isLoading={query.isLoading}
-        isError={query.isError}
-        error={query.error}
-        onRetry={() => void query.refetch()}
-      >
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-line bg-white">
-          <table className="min-w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line bg-slate-50/80 text-left">
-                <th className="px-4 py-3 font-bold text-navy">Permission</th>
-                {DISPLAY_ROLES.map((role) => (
-                  <th
-                    key={role}
-                    className="w-28 px-3 py-3 text-center font-bold text-navy sm:w-32"
-                  >
-                    {roleLabel(role)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map(({ group, items }) => (
-                <GroupRows
-                  key={group}
-                  group={group}
-                  items={items}
-                  draft={draft}
-                  onToggle={(role, permission, enabled) =>
-                    setDraft((current) => toggleGrant(current, role, permission, enabled))
-                  }
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {query.isLoading ? <RolesSkeleton /> : null}
 
-        <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      {query.isError ? (
+        <div className="mt-8 rounded-2xl border border-line bg-white px-6 py-12 text-center">
+          <h2 className="text-lg font-bold text-navy">Permissions could not load</h2>
+          <p className="mt-2 text-sm text-muted">{getErrorMessage(query.error)}</p>
           <button
             type="button"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={!dirty || save.isPending}
-            onClick={() => save.mutate()}
+            className="mt-5 inline-flex h-10 items-center rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90"
+            onClick={() => void query.refetch()}
           >
-            {save.isPending ? <Spinner className="h-4 w-4" /> : null}
-            Save permissions
+            Try again
           </button>
-          <button
-            type="button"
-            className="inline-flex h-10 items-center justify-center rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={!dirty || save.isPending}
-            onClick={cancelChanges}
-          >
-            Cancel changes
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-line bg-white px-4 text-sm font-semibold text-ink hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={save.isPending || reset.isPending}
-            onClick={() => reset.mutate()}
-          >
-            {reset.isPending ? <Spinner className="h-4 w-4" /> : null}
-            Reset to defaults
-          </button>
-          <p className="text-xs text-muted sm:ml-1">
-            Reset to defaults only fills the table. Nothing changes until you save.
-          </p>
         </div>
-      </QueryState>
+      ) : null}
+
+      {!query.isLoading && !query.isError && !allItems.length ? (
+        <div className="mt-8">
+          <EmptyState
+            title="No permissions yet"
+            body="The permission catalog is empty. Refresh after the backend is available."
+          />
+        </div>
+      ) : null}
+
+      {!query.isLoading && !query.isError && allItems.length ? (
+        <>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <label className="relative block w-full sm:max-w-sm">
+              <Search
+                size={14}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+              />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search permissions"
+                aria-label="Search permissions"
+                className="h-10 w-full rounded-md border border-line bg-white py-2 pl-8 pr-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="inline-flex h-10 items-center rounded-md border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-slate-50"
+                onClick={() => {
+                  const next: Record<string, boolean> = {};
+                  if (!allCollapsed) {
+                    for (const section of visibleSections) next[section.key] = true;
+                  }
+                  setCollapsed(next);
+                }}
+              >
+                {allCollapsed ? 'Expand all' : 'Collapse all'}
+              </button>
+              <button
+                type="button"
+                className="inline-flex h-10 items-center gap-2 rounded-md border border-line bg-white px-3 text-sm font-semibold text-ink hover:bg-slate-50 disabled:opacity-60"
+                disabled={reset.isPending}
+                onClick={() => confirmReset()}
+              >
+                {reset.isPending && !reset.variables ? <Spinner className="h-4 w-4" /> : null}
+                Reset to defaults
+              </button>
+            </div>
+          </div>
+
+          {visibleSections.length ? (
+            <div className="mt-4 overflow-auto rounded-2xl border border-line bg-white">
+              <table className="min-w-[52rem] w-full border-collapse text-sm">
+                <thead className="sticky top-0 z-20 bg-slate-50">
+                  <tr className="border-b border-line text-left">
+                    <th className="sticky left-0 z-30 min-w-56 bg-slate-50 px-4 py-3 font-bold text-navy">
+                      Permission
+                    </th>
+                    {DISPLAY_ROLES.map((role) => (
+                      <th
+                        key={role}
+                        className="w-28 px-3 py-3 text-center font-bold text-navy sm:w-32"
+                      >
+                        <div>{roleLabel(role)}</div>
+                        {role !== 'admin' ? (
+                          <div className="mt-2 flex flex-col items-center gap-1">
+                            <button
+                              type="button"
+                              className="text-[11px] font-semibold text-brand hover:underline disabled:opacity-50"
+                              disabled={bulk.isPending || toggle.isPending}
+                              onClick={() => selectAll(role)}
+                            >
+                              Select all
+                            </button>
+                            <button
+                              type="button"
+                              className="text-[11px] font-semibold text-muted hover:underline disabled:opacity-50"
+                              disabled={bulk.isPending || toggle.isPending}
+                              onClick={() => clearAll(role)}
+                            >
+                              Clear all
+                            </button>
+                            <button
+                              type="button"
+                              className="text-[11px] font-semibold text-rose-600 hover:underline disabled:opacity-50"
+                              disabled={reset.isPending}
+                              onClick={() => confirmReset(role)}
+                            >
+                              Reset
+                            </button>
+                          </div>
+                        ) : null}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleSections.map((section) => {
+                    const isCollapsed = Boolean(collapsed[section.key]) && !search.trim();
+                    return (
+                      <SectionRows
+                        key={section.key}
+                        section={section}
+                        collapsed={isCollapsed}
+                        grants={grants}
+                        busyKey={busyKey}
+                        onToggleSection={() =>
+                          setCollapsed((current) => ({
+                            ...current,
+                            [section.key]: !current[section.key],
+                          }))
+                        }
+                        onToggle={(role, permission, granted) =>
+                          toggle.mutate({ role, permission, granted })
+                        }
+                      />
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="mt-6">
+              <EmptyState
+                title="No matching permissions"
+                body="Try another label, permission key, or section name."
+              />
+            </div>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }
 
-function GroupRows({
-  group,
-  items,
-  draft,
+function SectionRows({
+  section,
+  collapsed,
+  grants,
+  busyKey,
+  onToggleSection,
   onToggle,
 }: {
-  group: string;
-  items: RolePermissionItem[];
-  draft: RolePermissionGrants;
-  onToggle: (role: EditableRole, permission: string, enabled: boolean) => void;
+  section: RolePermissionSection;
+  collapsed: boolean;
+  grants: RolePermissionGrants;
+  busyKey: string | null;
+  onToggleSection: () => void;
+  onToggle: (role: EditableRole, permission: string, granted: boolean) => void;
 }) {
   return (
     <>
-      <tr className="border-b border-line bg-slate-50/60">
+      <tr className="border-b border-line bg-slate-50/80">
         <td
           colSpan={1 + DISPLAY_ROLES.length}
-          className="px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-muted"
+          className="sticky left-0 bg-slate-50/80 px-4 py-2.5"
         >
-          {group}
+          <button
+            type="button"
+            className="flex w-full items-start gap-2 text-left"
+            onClick={onToggleSection}
+            aria-expanded={!collapsed}
+          >
+            {collapsed ? (
+              <ChevronRight size={16} className="mt-0.5 shrink-0 text-muted" />
+            ) : (
+              <ChevronDown size={16} className="mt-0.5 shrink-0 text-muted" />
+            )}
+            <span>
+              <span className="block text-[11px] font-bold uppercase tracking-[0.14em] text-navy">
+                {section.label}
+              </span>
+              {section.description ? (
+                <span className="mt-0.5 block text-xs font-medium normal-case tracking-normal text-muted">
+                  {section.description}
+                </span>
+              ) : null}
+            </span>
+          </button>
         </td>
       </tr>
-      {items.map((item) => (
-        <tr key={item.permission} className="border-b border-line last:border-b-0">
-          <td className="px-4 py-2.5 text-ink">{permissionLabel(item.permission)}</td>
-          {DISPLAY_ROLES.map((role) => {
-            if (role === 'admin') {
-              return (
-                <td key={role} className="px-3 py-2.5 text-center">
-                  <PermissionCheck checked disabled ariaLabel={`Admin: ${item.permission}`} />
-                </td>
-              );
-            }
-            if (role === 'guest' && !isGuestEditable(item.permission, draft.guest ?? [])) {
-              return (
-                <td key={role} className="px-3 py-2.5 text-center text-muted">
-                  —
-                </td>
-              );
-            }
-            const checked = hasGrant(draft, role, item.permission);
+      {collapsed
+        ? null
+        : section.permissions.map((item) => {
+            const bypass = isBypassReviewPermission(item.permission, item.label);
             return (
-              <td key={role} className="px-3 py-2.5 text-center">
-                <PermissionCheck
-                  checked={checked}
-                  ariaLabel={`${roleLabel(role)}: ${item.permission}`}
-                  onChange={(enabled) => onToggle(role, item.permission, enabled)}
-                />
-              </td>
+              <tr
+                key={item.permission}
+                className={cn(
+                  'border-b border-line last:border-b-0',
+                  bypass && 'bg-amber-50/80',
+                )}
+              >
+                <td
+                  className={cn(
+                    'sticky left-0 z-10 px-4 py-2.5',
+                    bypass ? 'bg-amber-50/80' : 'bg-white',
+                  )}
+                  title={item.description || item.label}
+                >
+                  <p className="font-semibold text-ink">{item.label}</p>
+                  {item.description ? (
+                    <p className="mt-0.5 text-xs leading-5 text-muted">{item.description}</p>
+                  ) : null}
+                  {bypass ? (
+                    <p className="mt-1 text-xs leading-5 text-amber-800">{BYPASS_NOTE}</p>
+                  ) : null}
+                </td>
+                {DISPLAY_ROLES.map((role) => {
+                  if (role === 'admin') {
+                    return (
+                      <td key={role} className="px-3 py-2.5 text-center">
+                        <PermissionCheck
+                          checked
+                          disabled
+                          ariaLabel={`Admin: ${item.label}`}
+                        />
+                      </td>
+                    );
+                  }
+                  if (role === 'guest' && !item.guest_allowed) {
+                    return (
+                      <td key={role} className="px-3 py-2.5 text-center text-muted">
+                        —
+                      </td>
+                    );
+                  }
+                  const checked = hasGrant(grants, role, item.permission);
+                  return (
+                    <td key={role} className="px-3 py-2.5 text-center">
+                      <PermissionCheck
+                        checked={checked}
+                        disabled={busyKey === `${role}:${item.permission}` || busyKey === `bulk:${role}`}
+                        ariaLabel={`${roleLabel(role)}: ${item.label}`}
+                        onChange={(enabled) => onToggle(role, item.permission, enabled)}
+                      />
+                    </td>
+                  );
+                })}
+              </tr>
             );
           })}
-        </tr>
-      ))}
     </>
   );
 }
@@ -384,5 +498,18 @@ function PermissionCheck({
         ) : null}
       </span>
     </label>
+  );
+}
+
+function RolesSkeleton() {
+  return (
+    <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-white p-4">
+      <div className="h-10 animate-pulse rounded-md bg-slate-100" />
+      <div className="mt-4 space-y-2">
+        {Array.from({ length: 8 }).map((_, index) => (
+          <div key={index} className="h-12 animate-pulse rounded-md bg-slate-50" />
+        ))}
+      </div>
+    </div>
   );
 }

@@ -40,9 +40,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setForcedLogout(false);
       setUser(session.user);
       setStatus('authenticated');
+      void queryClient.invalidateQueries({ queryKey: ['role-permissions'] });
     }
     return session;
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     let active = true;

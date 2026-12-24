@@ -9,12 +9,14 @@ import { Spinner } from '@/components/ui/spinner';
 import { useCircularLookups } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
+import { usePermissions } from '@/hooks/use-permissions';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { htmlToCriteriaText, criteriaPlainText } from '@/lib/criteria-document';
 import { lockBodyScroll } from '@/lib/lock-body-scroll';
 import { getErrorMessage } from '@/lib/errors';
-import { isAdmin } from '@/lib/roles';
+import { CIRCULAR_WRITE_PERMS, PERM } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { cachedCirculars, circularsService, downloadCircular } from '@/services/circulars.service';
 import type { CircularRecord } from '@/types/content';
 
@@ -44,9 +46,14 @@ function formatListDate(value?: string) {
 
 export function CircularsPage() {
   usePageTitle('Circulars');
-  const { user, status } = useAuth();
+  const { status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { can, canAny } = usePermissions();
+  const canCreateCirculars = can(PERM.circularsCreate);
+  const canEditCirculars = can(PERM.circularsEdit);
+  const canDeleteCirculars = can(PERM.circularsDelete);
+  const canSeeUploader = can(PERM.circularsSeeUploader);
+  const admin = canAny(CIRCULAR_WRITE_PERMS);
   const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
   const toast = useToast();
   const client = useQueryClient();
@@ -175,11 +182,11 @@ export function CircularsPage() {
       };
       return editingId ? circularsService.update(editingId, input) : circularsService.create(input);
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       const wasEditing = Boolean(editingId);
       resetForm();
       await refresh();
-      toast(wasEditing ? 'Circular updated' : 'Circular posted');
+      toast(writeSuccessMessage(result, wasEditing ? 'Circular updated' : 'Circular posted'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -188,7 +195,7 @@ export function CircularsPage() {
     mutationFn: (id: string) => circularsService.remove(id),
     onSuccess: async () => {
       await refresh();
-      toast('Circular removed');
+      toast(writeSuccessMessage(undefined, 'Circular removed'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -330,7 +337,7 @@ export function CircularsPage() {
       <h1 className="text-2xl font-extrabold tracking-tight text-navy">Circulars</h1>
       <p className="mt-1 text-sm text-muted">Departmental circulars for civil engineering teams.</p>
 
-      {admin ? (
+      {(canCreateCirculars || (editingId && canEditCirculars)) ? (
         <form
           className="mt-4 rounded-xl border border-line bg-white p-4 shadow-sm"
           onSubmit={(event) => {
@@ -554,7 +561,7 @@ export function CircularsPage() {
                       </button>
                     </th>
                   ) : null}
-                  {admin ? <th className="px-3 py-2.5">Uploaded by</th> : null}
+                  {canSeeUploader ? <th className="px-3 py-2.5">Uploaded by</th> : null}
                   {admin ? <th className="px-3 py-2.5">Uploaded date</th> : null}
                   <th className="px-3 py-2.5 text-right">ACTION</th>
                 </tr>
@@ -592,7 +599,7 @@ export function CircularsPage() {
                       {admin ? (
                         <td className="whitespace-nowrap px-3 py-2.5">{formatListDate(item.circular_date)}</td>
                       ) : null}
-                      {admin ? <td className="px-3 py-2.5">{item.uploader_name}</td> : null}
+                      {canSeeUploader ? <td className="px-3 py-2.5">{item.uploader_name}</td> : null}
                       {admin ? (
                         <td className="whitespace-nowrap px-3 py-2.5">{formatListDate(item.created_at)}</td>
                       ) : null}
@@ -614,8 +621,7 @@ export function CircularsPage() {
                           >
                             <Download size={15} />
                           </button>
-                          {admin ? (
-                            <>
+                          {canEditCirculars ? (
                               <button
                                 type="button"
                                 aria-label={`Edit ${item.title}`}
@@ -624,6 +630,8 @@ export function CircularsPage() {
                               >
                                 <Pencil size={15} />
                               </button>
+                          ) : null}
+                          {canDeleteCirculars ? (
                               <button
                                 type="button"
                                 aria-label={`Delete ${item.title}`}
@@ -636,7 +644,6 @@ export function CircularsPage() {
                               >
                                 <Trash2 size={15} />
                               </button>
-                            </>
                           ) : null}
                         </div>
                       </td>
@@ -721,7 +728,7 @@ export function CircularsPage() {
               ) : (
                 <p className="mt-3 text-sm leading-6 text-ink">{viewing.description || 'No description.'}</p>
               )}
-              {admin ? (
+              {canSeeUploader ? (
                 <p className="mt-3 text-xs text-muted">Uploaded by {viewing.uploader_name}</p>
               ) : null}
             </div>

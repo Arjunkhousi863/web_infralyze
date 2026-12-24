@@ -10,7 +10,10 @@ import {
   useAdminQuizSettings,
 } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useToast } from '@/hooks/use-toast';
+import { PERM } from '@/lib/permissions';
+import { writeSuccessMessage } from '@/lib/writes';
 import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
@@ -32,7 +35,14 @@ type Tab = 'questions' | 'settings' | 'attempts';
 
 export function QuizAdminPage() {
   usePageTitle('Quiz');
-  const [tab, setTab] = useState<Tab>('questions');
+  const { can } = usePermissions();
+  const canQuestions = can(PERM.quizQuestionsManage);
+  const canViewSettings = can(PERM.quizSettingsView) || can(PERM.quizSettingsEdit);
+  const canEditSettings = can(PERM.quizSettingsEdit);
+  const canAttempts = can(PERM.quizAttemptsView);
+  const [tab, setTab] = useState<Tab>(
+    canQuestions ? 'questions' : canViewSettings ? 'settings' : 'attempts',
+  );
   const toast = useToast();
   const client = useQueryClient();
   const questions = useAdminQuizQuestions();
@@ -53,11 +63,11 @@ export function QuizAdminPage() {
       editingId
         ? quizService.updateQuestion(editingId, form)
         : quizService.createQuestion(form),
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await refreshQuestions();
       setForm(blank());
       setEditingId(null);
-      toast('Question saved');
+      toast(writeSuccessMessage(result, 'Question saved'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -81,7 +91,7 @@ export function QuizAdminPage() {
         description: data.description,
         questions_per_test: data.questions_per_test,
       });
-      toast('Quiz settings saved');
+      toast(writeSuccessMessage(data, 'Quiz settings saved'));
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -121,15 +131,15 @@ export function QuizAdminPage() {
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ['questions', 'Questions'],
-            ['settings', 'Settings'],
-            ['attempts', 'Attempts'],
-          ] as const
+            ...(canQuestions ? ([['questions', 'Questions']] as const) : []),
+            ...(canViewSettings ? ([['settings', 'Settings']] as const) : []),
+            ...(canAttempts ? ([['attempts', 'Attempts']] as const) : []),
+          ]
         ).map(([value, label]) => (
           <button
             key={value}
             type="button"
-            onClick={() => setTab(value)}
+            onClick={() => setTab(value as Tab)}
             className={cn(
               'rounded-full px-4 py-2 text-sm font-bold',
               tab === value ? 'bg-navy text-white' : 'bg-white ring-1 ring-line text-ink',
@@ -159,6 +169,7 @@ export function QuizAdminPage() {
               <Input
                 id="qs-title"
                 value={activeSettings.title ?? ''}
+                disabled={!canEditSettings}
                 onChange={(event) =>
                   setSettingsForm({ ...activeSettings, title: event.target.value })
                 }
@@ -169,6 +180,7 @@ export function QuizAdminPage() {
               <Textarea
                 id="qs-desc"
                 value={activeSettings.description ?? ''}
+                disabled={!canEditSettings}
                 onChange={(event) =>
                   setSettingsForm({ ...activeSettings, description: event.target.value })
                 }
@@ -183,6 +195,7 @@ export function QuizAdminPage() {
                 id="qs-count"
                 type="number"
                 min={1}
+                disabled={!canEditSettings}
                 value={activeSettings.questions_per_test ?? 10}
                 onChange={(event) =>
                   setSettingsForm({
@@ -193,9 +206,11 @@ export function QuizAdminPage() {
                 required
               />
             </Field>
+            {canEditSettings ? (
             <Button type="submit" loading={saveSettings.isPending}>
               Save settings
             </Button>
+            ) : null}
           </form>
         </QueryState>
       ) : null}

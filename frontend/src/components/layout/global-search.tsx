@@ -3,7 +3,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
-import { isAdmin, isStaff } from '@/lib/roles';
+import { usePermissions } from '@/hooks/use-permissions';
+import { ADMIN_DESK_PERMS, PERM } from '@/lib/permissions';
+import { isStaff } from '@/lib/roles';
 import { cn } from '@/lib/cn';
 import {
   bestDestination,
@@ -23,8 +25,9 @@ export function GlobalSearch({
   const location = useLocation();
   const { user, status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
-  const staff = signedIn && isStaff(user?.role);
+  const { can, canAny } = usePermissions();
+  const admin = canAny(ADMIN_DESK_PERMS);
+  const staff = (signedIn && isStaff(user?.role)) || can(PERM.testsAccess);
   const listId = useId();
   const rootRef = useRef<HTMLFormElement>(null);
   const [query, setQuery] = useState('');

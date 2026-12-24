@@ -9,14 +9,16 @@ import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
-import { isAdmin } from '@/lib/roles';
+import { usePermissions } from '@/hooks/use-permissions';
+import { CIRCULAR_WRITE_PERMS } from '@/lib/permissions';
 import { circularsService, downloadCircular } from '@/services/circulars.service';
 
 export function CircularViewPage() {
   const { circularId = '' } = useParams();
-  const { user, status } = useAuth();
+  const { status } = useAuth();
   const signedIn = status === 'authenticated';
-  const admin = signedIn && isAdmin(user?.role);
+  const { canAny } = usePermissions();
+  const admin = canAny(CIRCULAR_WRITE_PERMS);
   const { loginOpen, loginNext, closeLogin, openLogin, requireLogin } = useLoginRequired();
   const query = useCircularRecord(circularId, admin, signedIn);
   const item = query.data;

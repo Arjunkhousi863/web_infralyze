@@ -7,7 +7,10 @@ import { QueryState } from '@/components/ui/query-state';
 import { useLabs } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
+import { usePermissions } from '@/hooks/use-permissions';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { PERM } from '@/lib/permissions';
+import { PermissionDenied } from '@/components/auth/permission-gate';
 import { labSearchBlob } from '@/lib/lab';
 import type { LabType } from '@/types/content';
 
@@ -15,7 +18,9 @@ export function LabsPage() {
   usePageTitle('Labs');
   const navigate = useNavigate();
   const { status } = useAuth();
+  const { can, catalogHas, ready } = usePermissions();
   const signedIn = status === 'authenticated';
+  const canBrowseLabs = !ready || !catalogHas(PERM.labsView) || can(PERM.labsView);
   const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
   const [params] = useSearchParams();
   const qParam = params.get('q') ?? '';
@@ -56,6 +61,14 @@ export function LabsPage() {
     const href = `/labs/${labId}`;
     if (!requireLogin(href)) return;
     navigate(href);
+  }
+
+  if (!canBrowseLabs) {
+    return (
+      <div className="px-4 py-10">
+        <PermissionDenied body="Labs are hidden for your role." />
+      </div>
+    );
   }
 
   return (

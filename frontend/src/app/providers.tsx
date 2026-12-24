@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { AuthProvider } from '@/context/auth-context';
+import { PermissionsProvider } from '@/context/permissions-context';
 import { ToastProvider } from '@/components/ui/toast';
 
 const queryClient = new QueryClient({
@@ -17,7 +18,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <PermissionsProvider>{children}</PermissionsProvider>
+        </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>
   );

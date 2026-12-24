@@ -4,12 +4,15 @@ import { Container } from '@/components/layout/page';
 import { Button } from '@/components/ui/button';
 import { product } from '@/config/site';
 import { useAuth } from '@/hooks/use-auth';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useProjectCategories } from '@/hooks/queries';
-import { isAdmin } from '@/lib/roles';
+import { ADMIN_DESK_PERMS } from '@/lib/permissions';
 import type { Stat } from '@/types/content';
 
 export function HeroSection({ stats, notice }: { stats: Stat[]; notice: string }) {
   const { user } = useAuth();
+  const { allPermissions, canAny } = usePermissions();
+  const canOpenAdmin = allPermissions || canAny(ADMIN_DESK_PERMS);
   const categories = useProjectCategories();
   const roadBridge =
     categories.data?.find(
@@ -18,9 +21,9 @@ export function HeroSection({ stats, notice }: { stats: Stat[]; notice: string }
         (item.slug.includes('road') || item.name.toLowerCase().includes('road')),
     ) ?? categories.data?.find((item) => !item.coming_soon);
   const exploreTo = roadBridge ? `/sors/${roadBridge.slug}` : '/sors';
-  const secondary = user ? (isAdmin(user.role) ? '/admin' : exploreTo) : '/register';
+  const secondary = user ? (canOpenAdmin ? '/admin' : exploreTo) : '/register';
   const secondaryLabel = user
-    ? isAdmin(user.role)
+    ? canOpenAdmin
       ? 'Open admin'
       : 'Continue in the library'
     : 'Create your free account';

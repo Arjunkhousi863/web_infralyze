@@ -12,7 +12,9 @@ import {
   useAdminProjectCategories,
 } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
+import { usePermissions } from '@/hooks/use-permissions';
 import { useToast } from '@/hooks/use-toast';
+import { PERM } from '@/lib/permissions';
 import { formatInrAmount, formatInrFromPaise, paymentStatusTone } from '@/lib/billing';
 import { cn } from '@/lib/cn';
 import { getErrorMessage, getHttpStatus } from '@/lib/errors';
@@ -96,6 +98,8 @@ function SummaryCard({
 export function BillingAdminPage() {
   usePageTitle('Billing');
   const toast = useToast();
+  const { can } = usePermissions();
+  const canManageBilling = can(PERM.billingManage);
   const client = useQueryClient();
   const [tab, setTab] = useState<TabKey>('overview');
   const [paymentStatus, setPaymentStatus] = useState<PaymentFilter>('all');
@@ -299,6 +303,7 @@ export function BillingAdminPage() {
 
       {tab === 'plans' ? (
         <>
+          {canManageBilling ? (
           <section className="mt-6 rounded-2xl border border-line bg-white p-5">
             <h2 className="text-lg font-extrabold text-navy">
               {editingId ? 'Edit paid plan' : 'Create paid plan'}
@@ -427,6 +432,7 @@ export function BillingAdminPage() {
               </div>
             </form>
           </section>
+          ) : null}
 
           <section className="mt-8">
             <h2 className="text-lg font-extrabold text-navy">All plans</h2>
@@ -499,7 +505,7 @@ export function BillingAdminPage() {
                                   <span className="text-xs font-semibold text-muted">
                                     Included for every user
                                   </span>
-                                ) : (
+                                ) : canManageBilling ? (
                                   <>
                                     <button
                                       type="button"
@@ -536,7 +542,7 @@ export function BillingAdminPage() {
                                       </button>
                                     )}
                                   </>
-                                )}
+                                ) : null}
                               </div>
                             </td>
                           </tr>
