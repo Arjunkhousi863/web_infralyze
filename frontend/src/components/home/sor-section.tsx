@@ -1,5 +1,6 @@
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Container } from '@/components/layout/page';
+import { HomeContainer, SectionHeader } from '@/components/home/section';
 import { ProjectCategoryCards } from '@/components/sor/project-category-cards';
 import { QueryState } from '@/components/ui/query-state';
 import { useProjectCategories } from '@/hooks/queries';
@@ -8,19 +9,22 @@ export function SorSection() {
   const query = useProjectCategories();
 
   return (
-    <section className="pb-16">
-      <Container wide>
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-extrabold text-navy">SOR categories</h2>
-            <p className="mt-1 text-sm text-muted">
-              The schedules a Madhya Pradesh highway desk actually opens.
-            </p>
-          </div>
-          <Link to="/sors" className="text-sm font-bold text-brand">
-            View all
-          </Link>
-        </div>
+    <section className="border-y border-line bg-white py-16 sm:py-20">
+      <HomeContainer>
+        <SectionHeader
+          eyebrow="Schedule of Rates"
+          title="SOR categories"
+          description="The schedules a Madhya Pradesh highway desk actually opens."
+          action={
+            <Link
+              to="/sors"
+              className="group inline-flex items-center gap-1 text-sm font-semibold text-brand"
+            >
+              View all SORs
+              <ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
+            </Link>
+          }
+        />
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -29,7 +33,7 @@ export function SorSection() {
         >
           <ProjectCategoryCards categories={query.data ?? []} />
         </QueryState>
-      </Container>
+      </HomeContainer>
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Filter, Pencil, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import { PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys, useMasterTests, useTestLookups } from '@/hooks/queries';
@@ -213,15 +214,15 @@ export function MasterTestsPage() {
   }
 
   return (
-    <div className="flex flex-col px-4 py-3 sm:px-5">
-      <h1 className="text-xl font-extrabold tracking-tight text-navy">Master Tests</h1>
-      <p className="mt-0.5 text-xs text-muted">
-        Lab and field tests shared with everyone in your organization.
-      </p>
+    <div className="site-container flex flex-col py-8 sm:py-10">
+      <PageTitle
+        title="Master Tests"
+        subtitle="Lab and field tests shared with everyone in your organization."
+      />
 
       {(canCreateTests || (editingId && canEditTests)) ? (
         <form
-          className="mt-2 rounded-xl border border-line bg-white p-3 shadow-sm"
+          className="mt-6 rounded-2xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           onSubmit={(event) => {
             event.preventDefault();
             if (!canSubmit) {

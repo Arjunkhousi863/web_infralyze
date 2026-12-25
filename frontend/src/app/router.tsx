@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { RootShell } from '@/components/auth/session-replaced-host';
 import { AdminLayout } from '@/components/layout/admin-layout';
+import { AuthLayout } from '@/components/layout/auth-layout';
 import { SiteLayout } from '@/components/layout/site-layout';
 import { ProfilePage } from '@/pages/account/ProfilePage';
 import { CircularCategoriesAdminPage } from '@/pages/admin/CircularCategoriesAdminPage';
@@ -95,14 +96,6 @@ export const router = createBrowserRouter([
           { path: 'contact', element: <ContactPage /> },
           { path: 'privacy', element: <PrivacyPage /> },
           { path: 'terms', element: <TermsPage /> },
-          {
-            element: <GuestOnly />,
-            children: [
-              { path: 'login', element: <LoginPage /> },
-              { path: 'register', element: <RegisterPage /> },
-              { path: 'forgot-password', element: <ForgotPasswordPage /> },
-            ],
-          },
           { path: 'auth/google/callback', element: <GoogleCallbackPage /> },
           {
             element: <RequireAuth />,
@@ -111,6 +104,19 @@ export const router = createBrowserRouter([
             ],
           },
           { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+      {
+        element: <AuthLayout />,
+        children: [
+          {
+            element: <GuestOnly />,
+            children: [
+              { path: 'login', element: <LoginPage /> },
+              { path: 'register', element: <RegisterPage /> },
+              { path: 'forgot-password', element: <ForgotPasswordPage /> },
+            ],
+          },
         ],
       },
       {

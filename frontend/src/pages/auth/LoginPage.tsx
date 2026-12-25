@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
-import { AuthCard } from '@/components/auth/auth-card';
+import { AuthCard, AuthDivider, AuthTabs } from '@/components/auth/auth-card';
 import { GoogleButton } from '@/components/auth/google-button';
 import { PasswordField } from '@/components/auth/password-field';
 import { PhoneOtpForm } from '@/components/auth/phone-otp-form';
@@ -66,7 +66,7 @@ export function LoginPage() {
                 ? `/register?next=${encodeURIComponent(params.get('next') ?? '')}`
                 : '/register'
             }
-            className="font-bold text-brand"
+            className="font-semibold text-brand hover:text-brand-dark hover:underline"
           >
             Create an account
           </Link>
@@ -79,26 +79,7 @@ export function LoginPage() {
           <FormBanner message={FORCED_LOGOUT_MESSAGE} />
         </div>
       ) : null}
-      <div className="mb-5 grid grid-cols-2 rounded-full bg-surface p-1 text-sm font-bold">
-        <button
-          type="button"
-          className={
-            tab === 'email' ? 'rounded-full bg-white py-2 text-navy shadow-sm' : 'py-2 text-muted'
-          }
-          onClick={() => setTab('email')}
-        >
-          Email
-        </button>
-        <button
-          type="button"
-          className={
-            tab === 'phone' ? 'rounded-full bg-white py-2 text-navy shadow-sm' : 'py-2 text-muted'
-          }
-          onClick={() => setTab('phone')}
-        >
-          WhatsApp OTP
-        </button>
-      </div>
+      <AuthTabs value={tab} onChange={setTab} />
       {tab === 'email' ? (
         <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FormBanner message={banner} />
@@ -118,8 +99,8 @@ export function LoginPage() {
             registration={form.register('password')}
             error={form.formState.errors.password?.message}
           />
-          <div className="text-right">
-            <Link to="/forgot-password" className="text-sm font-semibold text-brand">
+          <div className="-mt-1 text-right">
+            <Link to="/forgot-password" className="text-sm font-semibold text-brand hover:text-brand-dark hover:underline">
               Forgot password?
             </Link>
           </div>
@@ -130,9 +111,7 @@ export function LoginPage() {
       ) : (
         <PhoneOtpForm mode="login" onSuccess={enter} />
       )}
-      <div className="my-5 flex items-center gap-3 text-xs font-bold uppercase tracking-wide text-muted">
-        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
-      </div>
+      <AuthDivider />
       <GoogleButton />
     </AuthCard>
   );

@@ -113,7 +113,7 @@ export function TermsPage() {
           </p>
         </section>
 
-        <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+        <section className="rounded-2xl border border-line bg-white p-6 sm:p-8">
           <h2 className="text-lg font-extrabold text-navy">At a glance</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5">
             <li>You own the content you contribute.</li>

@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { MessageSquareText } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -62,39 +63,49 @@ export function FeedbackForm({ compact = false }: { compact?: boolean }) {
 
   return (
     <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
-      <div>
-        <h2 className="text-xl font-extrabold text-navy">Feedback & requests</h2>
-        <p className="mt-1 text-sm leading-6 text-muted">
-          {user
-            ? 'This is sent with your account, so the desk can see who wrote it.'
-            : 'Spotted a bug or have an idea? It lands on the admin desk.'}
-        </p>
+      <div className="mb-6 flex items-start gap-4">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand ring-1 ring-blue-100">
+          <MessageSquareText size={22} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-xl font-bold tracking-tight text-navy">Feedback & requests</h2>
+          <p className="mt-1 text-sm leading-6 text-muted">
+            {user
+              ? 'This is sent with your account, so the desk can see who wrote it.'
+              : 'Spotted a bug or have an idea? It lands on the admin desk.'}
+          </p>
+        </div>
       </div>
       <FormBanner message={banner} />
       {sent ? (
         <FormBanner tone="info" message="Received. An admin can read it from the feedback list." />
       ) : null}
-      <Field label="Name" htmlFor="feedback-name" error={form.formState.errors.name?.message}>
-        <Input id="feedback-name" placeholder="Your name" {...form.register('name')} />
-      </Field>
-      <Field label="Email" htmlFor="feedback-email" error={form.formState.errors.email?.message}>
-        <Input
-          id="feedback-email"
-          type="email"
-          placeholder="you@company.com"
-          {...form.register('email')}
-        />
-      </Field>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" htmlFor="feedback-name" error={form.formState.errors.name?.message}>
+          <Input id="feedback-name" placeholder="Your name" {...form.register('name')} />
+        </Field>
+        <Field label="Email" htmlFor="feedback-email" error={form.formState.errors.email?.message}>
+          <Input
+            id="feedback-email"
+            type="email"
+            placeholder="you@company.com"
+            {...form.register('email')}
+          />
+        </Field>
+      </div>
       <fieldset>
         <legend className="mb-1.5 block text-sm font-semibold text-ink">Type</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1 text-sm font-semibold">
           {feedbackTypes.map((type) => (
             <button
               key={type.value}
               type="button"
+              aria-pressed={selectedType === type.value}
               className={cn(
-                'rounded-full px-3 py-1.5 text-sm font-semibold',
-                selectedType === type.value ? 'bg-navy text-white' : 'bg-slate-100 text-ink',
+                'rounded-lg px-2 py-2 transition-colors',
+                selectedType === type.value
+                  ? 'bg-white text-navy shadow-[0_1px_3px_rgba(15,23,42,0.12)] ring-1 ring-line'
+                  : 'text-muted hover:text-navy',
               )}
               onClick={() =>
                 form.setValue('type', type.value as FeedbackType, { shouldValidate: true })
@@ -123,7 +134,7 @@ export function FeedbackForm({ compact = false }: { compact?: boolean }) {
           {...form.register('message')}
         />
       </Field>
-      <Button type="submit" loading={form.formState.isSubmitting}>
+      <Button type="submit" className="w-full" loading={form.formState.isSubmitting}>
         Submit
       </Button>
     </form>

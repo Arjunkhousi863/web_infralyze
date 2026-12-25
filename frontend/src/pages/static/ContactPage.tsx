@@ -17,7 +17,7 @@ export function ContactPage() {
         <Card className="p-6 sm:p-8">
           <ContactForm />
         </Card>
-        <aside className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+        <aside className="rounded-2xl border border-line bg-white p-6 sm:p-8">
           <h2 className="text-lg font-extrabold text-navy">Contact</h2>
           <address className="mt-4 text-sm not-italic leading-6 text-muted">
             <span className="block font-semibold text-navy">INFRALYZE</span>

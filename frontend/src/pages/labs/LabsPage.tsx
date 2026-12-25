@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { LabFilters } from '@/components/labs/lab-filters';
+import { PageShell, PageTitle } from '@/components/layout/page';
 import { LabPreviewCard, LabPreviewSkeleton } from '@/components/labs/lab-preview-card';
 import { QueryState } from '@/components/ui/query-state';
 import { useLabs } from '@/hooks/queries';
@@ -72,25 +73,28 @@ export function LabsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-none px-4 py-6 sm:px-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-navy">Labs</h1>
-          <p className="mt-1 text-sm text-muted">
-            {signedIn
-              ? 'Testing laboratories. Open a card to see contact details.'
-              : 'Testing laboratories. Login to view full lab details.'}
-          </p>
-        </div>
-        {query.data ? (
-          <p className="text-sm font-medium text-muted" aria-live="polite">
-            {labs.length === 1 ? '1 lab' : `${labs.length} labs`}
-            {filtered ? ` of ${query.data.length}` : ''}
-          </p>
-        ) : null}
-      </div>
+    <PageShell>
+      <PageTitle
+        title="Labs"
+        subtitle={
+          signedIn
+            ? 'Testing laboratories. Open a card to see contact details.'
+            : 'Testing laboratories. Login to view full lab details.'
+        }
+        actions={
+          query.data ? (
+            <p
+              className="rounded-full bg-white px-3 py-1 text-sm font-medium text-muted ring-1 ring-line"
+              aria-live="polite"
+            >
+              {labs.length === 1 ? '1 lab' : `${labs.length} labs`}
+              {filtered ? ` of ${query.data.length}` : ''}
+            </p>
+          ) : null
+        }
+      />
 
-      <div className="mt-4">
+      <div className="mt-6">
         <LabFilters
           directory
           search={search}
@@ -157,6 +161,6 @@ export function LabsPage() {
         )}
       </div>
       <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
-    </div>
+    </PageShell>
   );
 }

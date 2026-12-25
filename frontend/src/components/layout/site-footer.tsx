@@ -1,10 +1,28 @@
-import { Mail, MapPin, Phone } from 'lucide-react';
+import { ChevronRight, Mail, MapPin, Phone } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/components/brand/logo';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
 import { PERM } from '@/lib/permissions';
 import { isStaff } from '@/lib/roles';
+
+function FooterHeading({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="text-sm font-bold tracking-wide text-white">
+      {children}
+      <span className="mt-2.5 block h-0.5 w-8 rounded-full bg-gradient-to-r from-sky-400 to-brand" />
+    </h2>
+  );
+}
+
+function ContactIcon({ children }: { children: ReactNode }) {
+  return (
+    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 text-sky-300 ring-1 ring-white/10">
+      {children}
+    </span>
+  );
+}
 
 const company = [
   { label: 'Home', to: '/' },
@@ -35,27 +53,50 @@ export function SiteFooter() {
   ];
 
   return (
-    <footer className="bg-navy text-white">
-      <div className="flex w-full flex-col gap-10 px-6 py-10 sm:px-10 md:px-14 lg:flex-row lg:justify-between lg:px-16">
-        <div className="max-w-sm shrink-0 lg:max-w-xs">
-          <Logo />
-          <p className="mt-4 text-sm leading-6 text-blue-100/80">
+    <footer className="relative overflow-hidden bg-navy text-white">
+      <div
+        aria-hidden="true"
+        className="bg-grid-dark pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-40 left-1/2 h-80 w-[48rem] -translate-x-1/2 rounded-full bg-brand/25 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/60 to-transparent"
+      />
+
+      <div className="site-container relative grid gap-12 py-14 sm:py-16 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-10">
+        <div className="max-w-sm">
+          <Link to="/" aria-label="Infralyze home" className="inline-block">
+            <Logo className="h-14 w-14 rounded-xl ring-2 ring-white/10" />
+          </Link>
+          <p className="mt-5 text-sm leading-7 text-blue-100/75">
             The field reference for highway quality control in Madhya Pradesh. Search the schedule,
             the circular, and the test — then go back to site.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-10 gap-y-8 sm:grid-cols-[auto_auto_minmax(0,16rem)] sm:gap-x-14">
+        <div className="grid grid-cols-2 gap-10 sm:gap-14 lg:contents">
           {columns.map((column) => (
             <nav key={column.title} aria-label={column.title}>
-              <h2 className="text-sm font-bold tracking-wide">{column.title}</h2>
-              <ul className="mt-4 space-y-2 text-sm text-blue-100/80">
+              <FooterHeading>{column.title}</FooterHeading>
+              <ul className="mt-5 space-y-3 text-sm">
                 {column.links.map((link) => (
                   <li key={link.to}>
                     {'dividerBefore' in link && link.dividerBefore ? (
-                      <div className="my-3 border-t border-white/15" aria-hidden="true" />
+                      <div className="mb-3 w-10 border-t border-white/15" aria-hidden="true" />
                     ) : null}
-                    <Link to={link.to} className="transition-colors hover:text-white">
+                    <Link
+                      to={link.to}
+                      className="group inline-flex items-center gap-1.5 text-blue-100/75 transition-colors hover:text-white"
+                    >
+                      <ChevronRight
+                        size={14}
+                        className="-ml-5 opacity-0 transition-all duration-200 group-hover:ml-0 group-hover:opacity-100"
+                        aria-hidden="true"
+                      />
                       {link.label}
                     </Link>
                   </li>
@@ -63,39 +104,50 @@ export function SiteFooter() {
               </ul>
             </nav>
           ))}
+        </div>
 
-          <div className="col-span-2 sm:col-span-1">
-            <h2 className="text-sm font-bold tracking-wide">Contact</h2>
-            <ul className="mt-4 space-y-3 text-sm text-blue-100/80">
-              <li className="flex gap-2.5">
-                <MapPin size={16} className="mt-0.5 shrink-0 text-blue-200" aria-hidden="true" />
-                <address className="not-italic leading-6">
+        <div>
+          <FooterHeading>Contact</FooterHeading>
+          <ul className="mt-5 space-y-3 text-sm">
+            <li>
+              <div className="flex gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                <ContactIcon>
+                  <MapPin size={16} aria-hidden="true" />
+                </ContactIcon>
+                <address className="not-italic leading-5 text-blue-100/75">
                   <span className="block font-semibold text-white">INFRALYZE</span>
                   Bhopal, PIN 462022
                 </address>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Phone size={16} className="shrink-0 text-blue-200" aria-hidden="true" />
-                <a href="tel:9132718343" className="transition-colors hover:text-white">
-                  9132718343
-                </a>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Mail size={16} className="shrink-0 text-blue-200" aria-hidden="true" />
-                <a
-                  href="mailto:team.infralyze@gmail.com"
-                  className="break-all transition-colors hover:text-white"
-                >
-                  team.infralyze@gmail.com
-                </a>
-              </li>
-            </ul>
-          </div>
+              </div>
+            </li>
+            <li>
+              <a
+                href="tel:9132718343"
+                className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-blue-100/75 transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
+              >
+                <ContactIcon>
+                  <Phone size={16} aria-hidden="true" />
+                </ContactIcon>
+                9132718343
+              </a>
+            </li>
+            <li>
+              <a
+                href="mailto:team.infralyze@gmail.com"
+                className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-blue-100/75 transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
+              >
+                <ContactIcon>
+                  <Mail size={16} aria-hidden="true" />
+                </ContactIcon>
+                <span className="break-all">team.infralyze@gmail.com</span>
+              </a>
+            </li>
+          </ul>
         </div>
       </div>
 
-      <div className="border-t border-white/10">
-        <div className="flex w-full justify-center px-6 pb-20 pt-4 text-center text-xs text-blue-100/70 sm:px-24 sm:py-4">
+      <div className="relative border-t border-white/10">
+        <div className="site-container flex justify-center pb-20 pt-5 text-center text-xs text-blue-100/60 sm:py-6">
           <p>Copyrights © {new Date().getFullYear()}. Infralyze, All rights reserved</p>
         </div>
       </div>

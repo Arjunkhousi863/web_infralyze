@@ -59,7 +59,7 @@ export function AboutPage() {
       />
       <Container wide className="space-y-14 py-10 text-sm leading-7 text-ink">
         <section className="grid gap-8 lg:grid-cols-[200px_1fr] lg:items-start">
-          <Logo className="h-40 w-40 rounded-3xl shadow-lg" />
+          <Logo className="h-40 w-40 rounded-2xl shadow-lg" />
           <div className="space-y-4">
             <h2 className="text-lg font-extrabold text-navy">Our mission</h2>
             <p>
@@ -83,7 +83,7 @@ export function AboutPage() {
           {stats.map((stat) => (
             <div
               key={stat.value}
-              className="rounded-3xl border border-line bg-white px-5 py-6 text-center"
+              className="rounded-2xl border border-line bg-white px-5 py-6 text-center"
             >
               <p className="text-3xl font-extrabold text-navy">{stat.value}</p>
               <p className="mt-2 text-xs font-semibold leading-5 text-muted">{stat.label}</p>
@@ -95,7 +95,7 @@ export function AboutPage() {
           <h2 className="text-lg font-extrabold text-navy">What we believe</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {beliefs.map((belief) => (
-              <div key={belief.title} className="rounded-3xl border border-line bg-white p-5">
+              <div key={belief.title} className="rounded-2xl border border-line bg-white p-5">
                 <h3 className="font-extrabold text-navy">{belief.title}</h3>
                 <p className="mt-2 text-muted">{belief.body}</p>
               </div>
@@ -111,7 +111,7 @@ export function AboutPage() {
           </p>
           <div className="grid gap-4 sm:grid-cols-3">
             {team.map((member) => (
-              <div key={member.initials} className="rounded-3xl border border-line bg-white p-5">
+              <div key={member.initials} className="rounded-2xl border border-line bg-white p-5">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-navy text-sm font-extrabold text-white">
                   {member.initials}
                 </div>
@@ -122,14 +122,18 @@ export function AboutPage() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-[2rem] bg-gradient-to-r from-navy via-blue-900 to-cyan-800 px-6 py-10 text-white sm:px-10">
-          <h2 className="text-2xl font-extrabold">Ready to get started?</h2>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-blue-100">
+        <section className="relative overflow-hidden rounded-2xl bg-navy px-6 py-10 text-white sm:px-10">
+          <div
+            aria-hidden="true"
+            className="bg-grid-dark pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_right,black,transparent_80%)]"
+          />
+          <h2 className="relative text-2xl font-bold tracking-tight">Ready to get started?</h2>
+          <p className="relative mt-3 max-w-xl text-sm leading-6 text-blue-100/80">
             Have a question or feedback? We&apos;d love to hear from you.
           </p>
           <Link
             to="/contact"
-            className="mt-6 inline-flex h-11 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-navy transition hover:bg-sky-50"
+            className="relative mt-6 inline-flex h-11 items-center justify-center rounded-full bg-white px-5 text-sm font-semibold text-navy transition hover:bg-sky-50"
           >
             Contact Us
           </Link>

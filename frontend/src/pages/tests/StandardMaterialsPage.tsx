@@ -1,7 +1,8 @@
-import { Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
+import { PageTitle } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useStandardMaterials } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
@@ -43,22 +44,23 @@ export function StandardMaterialsPage() {
   }
 
   return (
-    <div className="px-4 py-6 sm:px-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-navy">Construction Materials</h1>
-          <p className="mt-1 text-sm text-muted">
-            Construction materials used in quality-control tests.
-          </p>
-        </div>
-        {query.data ? (
-          <p className="text-sm font-medium text-muted" aria-live="polite">
-            {materials.length === 1 ? '1 material' : `${materials.length} materials`}
-          </p>
-        ) : null}
-      </div>
+    <div className="site-container py-8 sm:py-10">
+      <PageTitle
+        title="Construction Materials"
+        subtitle="Construction materials used in quality-control tests."
+        actions={
+          query.data ? (
+            <p
+              className="rounded-full bg-white px-3 py-1 text-sm font-medium text-muted ring-1 ring-line"
+              aria-live="polite"
+            >
+              {materials.length === 1 ? '1 material' : `${materials.length} materials`}
+            </p>
+          ) : null
+        }
+      />
 
-      <label className="relative mt-4 block max-w-md">
+      <label className="relative mt-6 block max-w-md">
         <Search
           size={16}
           className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
@@ -68,7 +70,7 @@ export function StandardMaterialsPage() {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search construction materials"
           aria-label="Search construction materials"
-          className="h-10 w-full rounded-md border border-line bg-white pl-9 pr-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+          className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition hover:border-slate-300 focus:border-brand focus:ring-4 focus:ring-brand/15"
         />
       </label>
 
@@ -80,16 +82,22 @@ export function StandardMaterialsPage() {
           onRetry={() => void query.refetch()}
         >
           {materials.length ? (
-            <ol className="overflow-hidden rounded-xl border border-line bg-white shadow-sm">
+            <ol className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
               {materials.map((item, index) => (
                 <li key={item.id} className="border-t border-line first:border-t-0">
                   <button
                     type="button"
-                    className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-50"
+                    className="group flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-blue-50/50"
                     onClick={() => openMaterial(item.id)}
                   >
-                    <span className="w-8 shrink-0 text-sm font-semibold text-muted">{index + 1}</span>
-                    <span className="text-sm font-semibold text-navy">{item.name}</span>
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-surface text-xs font-semibold text-muted ring-1 ring-line">
+                      {index + 1}
+                    </span>
+                    <span className="flex-1 text-sm font-semibold text-navy">{item.name}</span>
+                    <ChevronRight
+                      size={16}
+                      className="shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand"
+                    />
                   </button>
                 </li>
               ))}

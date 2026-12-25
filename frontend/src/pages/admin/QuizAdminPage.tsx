@@ -158,7 +158,7 @@ export function QuizAdminPage() {
           onRetry={() => void settings.refetch()}
         >
           <form
-            className="max-w-xl space-y-4 rounded-3xl border border-line bg-white p-5"
+            className="max-w-xl space-y-4 rounded-2xl border border-line bg-white p-5"
             onSubmit={(event) => {
               event.preventDefault();
               saveSettings.mutate(activeSettings);
@@ -227,7 +227,7 @@ export function QuizAdminPage() {
               {attempts.data.map((item) => (
                 <li
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-white px-5 py-4"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-5 py-4"
                 >
                   <div>
                     <p className="font-extrabold text-navy">
@@ -252,7 +252,7 @@ export function QuizAdminPage() {
       {tab === 'questions' ? (
         <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
           <form
-            className="h-fit space-y-4 rounded-3xl border border-line bg-white p-5"
+            className="h-fit space-y-4 rounded-2xl border border-line bg-white p-5"
             onSubmit={(event) => {
               event.preventDefault();
               if (form.options.some((option) => !option.trim())) {
@@ -350,7 +350,7 @@ export function QuizAdminPage() {
             {questions.data?.length ? (
               <ul className="space-y-3">
                 {questions.data.map((item) => (
-                  <li key={item.id} className="rounded-3xl border border-line bg-white p-5">
+                  <li key={item.id} className="rounded-2xl border border-line bg-white p-5">
                     <p className="text-xs font-bold uppercase tracking-wide text-brand">
                       Correct {letters[item.correct_option] ?? item.correct_option}
                       {item.reference ? ` · ${item.reference}` : ''}

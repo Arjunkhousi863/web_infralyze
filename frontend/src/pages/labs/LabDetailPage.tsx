@@ -1,6 +1,8 @@
+import { ArrowLeft } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
+import { Breadcrumbs } from '@/components/layout/page';
 import { LabDetailView } from '@/components/labs/lab-detail-view';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
@@ -36,8 +38,8 @@ export function LabDetailPage() {
 
   if (!signedIn) {
     return (
-      <div className="mx-auto w-full max-w-none px-4 py-8 sm:px-5">
-        <h1 className="text-xl font-extrabold text-navy">Log in to continue</h1>
+      <div className="site-container py-10">
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Log in to continue</h1>
         <p className="mt-2 text-sm text-muted">
           Full lab details are available after you sign in. Log in or create an account to view them.
         </p>
@@ -57,11 +59,15 @@ export function LabDetailPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-none px-4 py-5 sm:px-6 lg:px-8">
-      <Link to="/labs" className="text-sm font-semibold text-brand hover:underline">
+    <div className="site-container py-8 sm:py-10">
+      <Link
+        to="/labs"
+        className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline"
+      >
+        <ArrowLeft size={15} />
         Back to labs
       </Link>
-      <div className="mt-3">
+      <div className="mt-4">
         <QueryState
           isLoading={query.isLoading}
           isError={query.isError}
@@ -70,13 +76,7 @@ export function LabDetailPage() {
         >
           {lab ? (
             <>
-              <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted">
-                <Link to="/labs" className="font-medium hover:text-brand">
-                  Labs
-                </Link>
-                <span aria-hidden="true"> / </span>
-                <span className="font-semibold text-ink">{lab.name}</span>
-              </nav>
+              <Breadcrumbs items={[{ label: 'Labs', to: '/labs' }, { label: lab.name }]} />
               <LabDetailView lab={lab} />
             </>
           ) : null}

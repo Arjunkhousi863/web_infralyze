@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import { PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
@@ -195,15 +196,15 @@ export function AcceptanceCriteriaPage() {
   }
 
   return (
-    <div className="px-4 py-5 sm:px-5">
-      <h1 className="text-2xl font-extrabold tracking-tight text-navy">Acceptance Criteria</h1>
-      <p className="mt-1 text-sm text-muted">
-        A shared library of acceptance criteria, posted by everyone in your organization.
-      </p>
+    <div className="site-container py-8 sm:py-10">
+      <PageTitle
+        title="Acceptance Criteria"
+        subtitle="A shared library of acceptance criteria, posted by everyone in your organization."
+      />
 
       {(canCreateCriteria || (editingId && canEditCriteria)) ? (
         <form
-          className="mt-4 rounded-xl border border-line bg-white p-4 shadow-sm sm:p-5"
+          className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           onSubmit={(event) => {
             event.preventDefault();
             if (!canSubmit) {

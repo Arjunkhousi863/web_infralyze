@@ -68,7 +68,7 @@ export function CodesPage() {
                 <Link
                   key={code.slug}
                   to={`/codes/${code.slug}`}
-                  className="rounded-3xl border border-line bg-white p-5 shadow-sm"
+                  className="rounded-2xl border border-line bg-white p-5 shadow-sm"
                 >
                   <Badge tone="brand">{code.family}</Badge>
                   <h2 className="mt-3 text-lg font-extrabold text-navy">

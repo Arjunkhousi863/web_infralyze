@@ -18,7 +18,7 @@ export function LabPreviewCard({
   const description = lab.description?.trim() || 'Testing laboratory.';
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm transition hover:border-brand/30 hover:shadow-md">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[0_16px_40px_-24px_rgba(29,78,216,0.45)]">
       <button
         type="button"
         className="block w-full text-left"
@@ -47,7 +47,7 @@ export function LabPreviewCard({
         <button
           type="button"
           className={cn(
-            'inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md text-sm font-semibold',
+            'inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-colors',
             locked
               ? 'border border-line bg-slate-50 text-navy hover:bg-slate-100'
               : 'bg-brand text-white hover:bg-brand-dark',
@@ -64,7 +64,7 @@ export function LabPreviewCard({
 
 export function LabPreviewSkeleton() {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-white">
+    <div className="overflow-hidden rounded-2xl border border-line bg-white">
       <div className="aspect-[16/10] animate-pulse bg-slate-100" />
       <div className="space-y-2 p-4">
         <div className="flex items-center justify-between gap-3">

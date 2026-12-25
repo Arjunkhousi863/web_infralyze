@@ -76,8 +76,8 @@ export function CircularViewPage() {
 
   if (!signedIn) {
     return (
-      <div className="px-4 py-8">
-        <h1 className="text-xl font-extrabold text-navy">Log in to continue</h1>
+      <div className="site-container py-10">
+        <h1 className="text-2xl font-bold tracking-tight text-navy">Log in to continue</h1>
         <p className="mt-2 text-sm text-muted">
           This circular is available after you sign in. Log in or create an account to view and
           download it.
@@ -110,8 +110,8 @@ export function CircularViewPage() {
 
   if (query.isError || !item) {
     return (
-      <div className="px-4 py-8">
-        <h1 className="text-xl font-extrabold text-navy">This circular could not load</h1>
+      <div className="site-container py-10">
+        <h1 className="text-2xl font-bold tracking-tight text-navy">This circular could not load</h1>
         <p className="mt-2 text-sm text-muted">{getErrorMessage(query.error)}</p>
         <Link to="/circulars" className="mt-4 inline-block text-sm font-semibold text-brand">
           Back to circulars

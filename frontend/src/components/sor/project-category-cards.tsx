@@ -70,7 +70,7 @@ function ProjectCategoryCard({ category }: { category: ProjectCategory }) {
   if (category.coming_soon) {
     return (
       <div
-        className="relative min-h-52 cursor-default overflow-hidden rounded-3xl opacity-95"
+        className="relative min-h-52 cursor-default overflow-hidden rounded-2xl opacity-95"
         aria-disabled="true"
       >
         {content}
@@ -81,7 +81,7 @@ function ProjectCategoryCard({ category }: { category: ProjectCategory }) {
   return (
     <Link
       to={`/sors/${category.slug}`}
-      className="group relative min-h-52 overflow-hidden rounded-3xl"
+      className="group relative min-h-52 overflow-hidden rounded-2xl"
     >
       {content}
     </Link>

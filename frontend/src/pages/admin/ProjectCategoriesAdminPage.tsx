@@ -178,7 +178,7 @@ export function ProjectCategoriesAdminPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="rounded-3xl border border-line bg-white p-5 sm:p-6">
+      <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
         <h1 className="text-xl font-extrabold text-navy">SOR categories</h1>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
           # is the order shown as cards on the home page — drag a row by its handle to reorder.

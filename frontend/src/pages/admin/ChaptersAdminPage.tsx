@@ -228,7 +228,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
 
       {(canCreate || (editing && canEdit)) ? (
       <form
-        className="mt-5 rounded-3xl border border-line bg-white p-5 sm:p-6"
+        className="mt-5 rounded-2xl border border-line bg-white p-5 sm:p-6"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();
@@ -303,7 +303,7 @@ function ChapterManager({ category }: { category: ProjectCategory }) {
       </form>
       ) : null}
 
-      <div className="mt-5 rounded-3xl border border-line bg-white p-5 sm:p-6">
+      <div className="mt-5 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-lg font-extrabold text-navy">All chapters</h2>
           <input

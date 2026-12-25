@@ -3,6 +3,7 @@ import { Download, Eye, FileText, Filter, Pencil, Search, Trash2, X } from 'luci
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
+import { PageShell, PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
@@ -333,13 +334,15 @@ export function CircularsPage() {
   }
 
   return (
-    <div className="px-4 py-5 sm:px-5">
-      <h1 className="text-2xl font-extrabold tracking-tight text-navy">Circulars</h1>
-      <p className="mt-1 text-sm text-muted">Departmental circulars for civil engineering teams.</p>
+    <PageShell>
+      <PageTitle
+        title="Circulars"
+        subtitle="Departmental circulars for civil engineering teams."
+      />
 
       {(canCreateCirculars || (editingId && canEditCirculars)) ? (
         <form
-          className="mt-4 rounded-xl border border-line bg-white p-4 shadow-sm"
+          className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           onSubmit={(event) => {
             event.preventDefault();
             if (!canSubmit) {
@@ -475,8 +478,8 @@ export function CircularsPage() {
         </form>
       ) : null}
 
-      <section className="mt-4 overflow-hidden rounded-xl border border-line bg-white shadow-sm">
-        <div className="flex flex-col gap-2 border-b border-line px-3 py-2.5 sm:flex-row sm:items-center">
+      <section className="mt-6 overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div className="flex flex-col gap-2 border-b border-line px-4 py-3 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2">
             <h2 className="text-sm font-bold text-navy">All circulars</h2>
             {loadingMore && records.length ? (
@@ -753,6 +756,6 @@ export function CircularsPage() {
         </div>
       ) : null}
       <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
-    </div>
+    </PageShell>
   );
 }

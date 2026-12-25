@@ -24,11 +24,12 @@ export function PasswordField({
           id={id}
           type={visible ? 'text' : 'password'}
           autoComplete={autoComplete}
+          className="pr-11"
           {...registration}
         />
         <button
           type="button"
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted"
+          className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-muted transition-colors hover:bg-slate-100 hover:text-navy"
           aria-label={visible ? 'Hide password' : 'Show password'}
           onClick={() => setVisible((value) => !value)}
         >

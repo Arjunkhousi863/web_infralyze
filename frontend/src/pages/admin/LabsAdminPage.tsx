@@ -417,7 +417,7 @@ export function LabsAdminPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="lab-modal-title"
-            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-line bg-white p-5 shadow-xl sm:p-6"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-line bg-white p-5 shadow-xl sm:p-6"
           >
             <div className="flex items-center justify-between gap-3">
               <h2 id="lab-modal-title" className="text-xl font-extrabold text-navy">

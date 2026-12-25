@@ -27,7 +27,7 @@ export function CodeDetailPage() {
             <>
               <Breadcrumbs items={[{ label: 'Codes', to: '/codes' }, { label: code.code }]} />
               <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-                <article className="rounded-3xl border border-line bg-white p-6 text-sm leading-7">
+                <article className="rounded-2xl border border-line bg-white p-6 text-sm leading-7">
                   {code.body}
                 </article>
                 <ul className="space-y-3">

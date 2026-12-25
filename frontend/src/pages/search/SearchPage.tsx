@@ -56,7 +56,7 @@ export function SearchPage() {
                   <li key={`${hit.kind}-${hit.id}`}>
                     <Link
                       to={hit.href}
-                      className="block rounded-3xl border border-line bg-white p-5"
+                      className="block rounded-2xl border border-line bg-white p-5"
                     >
                       <Badge tone="brand">{globalKindLabel(hit.kind)}</Badge>
                       <h2 className="mt-2 text-lg font-extrabold text-navy">{hit.title}</h2>

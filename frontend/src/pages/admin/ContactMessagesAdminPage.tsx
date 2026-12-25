@@ -90,7 +90,7 @@ export function ContactMessagesAdminPage() {
           onRetry={() => void query.refetch()}
         >
           {query.data?.length === 0 ? (
-            <p className="rounded-3xl border border-line bg-white p-6 text-sm text-muted">
+            <p className="rounded-2xl border border-line bg-white p-6 text-sm text-muted">
               Nothing in this filter.
             </p>
           ) : (
@@ -98,7 +98,7 @@ export function ContactMessagesAdminPage() {
               {query.data?.map((item) => {
                 const confirming = pendingDelete === item.id;
                 return (
-                  <article key={item.id} className="rounded-3xl border border-line bg-white p-5">
+                  <article key={item.id} className="rounded-2xl border border-line bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-bold text-navy">{item.subject}</p>

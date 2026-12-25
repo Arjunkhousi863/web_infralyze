@@ -227,14 +227,16 @@ export function PlansPage() {
         ) : (
           <>
             {!signedIn ? (
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-sm">
-                <span className="inline-flex items-center gap-2 text-ink">
-                  <Sparkles className="text-brand" size={16} />
+              <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/60 px-4 py-3 text-sm sm:px-5">
+                <span className="inline-flex items-center gap-3 font-medium text-ink">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white text-brand ring-1 ring-blue-200">
+                    <Sparkles size={16} />
+                  </span>
                   Log in to check eligibility and buy a plan.
                 </span>
                 <Link
                   to={`/login?next=${encodeURIComponent('/plans')}`}
-                  className="inline-flex h-9 items-center justify-center rounded-full bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90"
+                  className="inline-flex h-9 items-center justify-center rounded-lg bg-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
                 >
                   Log in
                 </Link>
@@ -242,13 +244,13 @@ export function PlansPage() {
             ) : null}
 
             {notice ? (
-              <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+              <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
                 {notice}
               </div>
             ) : null}
 
             {checkoutQuery.isError ? (
-              <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
                 Checkout is unavailable right now. {checkoutErrorMessage(checkoutQuery.error, 'load')}
               </div>
             ) : null}
@@ -260,12 +262,12 @@ export function PlansPage() {
               onRetry={() => void plansQuery.refetch()}
             >
               {plans.length === 0 ? (
-                <p className="rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
+                <p className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center text-sm text-muted">
                   No plans are available right now. Check back after an admin publishes one.
                 </p>
               ) : (
                 <div className="space-y-5">
-                  <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {plans.map((plan) => {
                     const state = planStatus(plan);
                     const paying = payingPlanId === plan.id;
@@ -274,10 +276,25 @@ export function PlansPage() {
                       <article
                         key={plan.id}
                         className={cn(
-                          'flex flex-col rounded-3xl border bg-white p-5 shadow-sm',
-                          state === 'owned' || included ? 'border-emerald-200' : 'border-line',
+                          'group relative flex flex-col overflow-hidden rounded-xl border bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition duration-200 ease-out hover:-translate-y-1 sm:p-7',
+                          state === 'owned' || included
+                            ? 'border-emerald-200 hover:border-emerald-400 hover:shadow-[0_14px_30px_-14px_rgba(5,150,105,0.35)]'
+                            : plan.is_upgrade_plan
+                              ? 'border-blue-300 hover:border-brand hover:shadow-[0_14px_30px_-14px_rgba(29,78,216,0.4)]'
+                              : 'border-blue-200 hover:border-brand hover:shadow-[0_14px_30px_-14px_rgba(29,78,216,0.35)]',
                         )}
                       >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'absolute inset-x-0 top-0 h-1',
+                            state === 'owned' || included
+                              ? 'bg-emerald-500'
+                              : plan.is_upgrade_plan
+                                ? 'bg-brand'
+                                : 'bg-navy',
+                          )}
+                        />
                         <div className="flex flex-wrap items-center gap-2">
                           {included ? (
                             <Badge>Default plan</Badge>
@@ -292,50 +309,63 @@ export function PlansPage() {
                           {state === 'locked' ? <Badge tone="warning">Locked</Badge> : null}
                         </div>
 
-                        <h2 className="mt-3 text-xl font-extrabold text-navy">{plan.name}</h2>
-                        <p className="mt-1 text-sm text-muted">
+                        <h2 className="mt-4 text-lg font-bold tracking-tight text-navy">{plan.name}</h2>
+                        <p className="mt-1 text-sm font-medium text-muted">
                           {plan.project_category_id
                             ? categoryName.get(plan.project_category_id) || 'Category plan'
                             : 'Global / shared content'}
                         </p>
                         {plan.description?.trim() ? (
-                          <p className="mt-3 text-sm leading-6 text-ink">{plan.description.trim()}</p>
+                          <p className="mt-3 text-sm leading-6 text-ink/80">{plan.description.trim()}</p>
                         ) : null}
 
-                        <p className="mt-5 text-3xl font-extrabold text-navy">
-                          {included ? 'Free' : formatInrFromPaise(plan.price_paise, plan.currency)}
-                        </p>
-                        <p className="mt-1 text-sm text-muted">
-                          {included
-                            ? 'Included for every user'
-                            : `${plan.duration_days} days access`}
-                        </p>
+                        <div className="mt-6 border-y border-line py-5">
+                          <p className="text-3xl font-bold tracking-tight text-navy sm:text-[2rem]">
+                            {included ? 'Free' : formatInrFromPaise(plan.price_paise, plan.currency)}
+                          </p>
+                          <p className="mt-1 text-sm text-muted">
+                            {included
+                              ? 'Included for every user'
+                              : `${plan.duration_days} days access`}
+                          </p>
+                        </div>
 
-                        <ul className="mt-4 space-y-2 text-sm text-ink">
-                          <li className="flex items-start gap-2">
-                            <Check className="mt-0.5 shrink-0 text-emerald-600" size={16} />
-                            Unlocks version{plan.unlocks_versions.length > 1 ? 's' : ''}{' '}
-                            {plan.unlocks_versions.join(', ')}
+                        <ul className="mt-5 space-y-3 text-sm text-ink">
+                          <li className="flex items-start gap-3">
+                            <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                              <Check size={13} strokeWidth={3} />
+                            </span>
+                            <span>
+                              Unlocks version{plan.unlocks_versions.length > 1 ? 's' : ''}{' '}
+                              <span className="font-semibold text-navy">{plan.unlocks_versions.join(', ')}</span>
+                            </span>
                           </li>
                           {plan.requires_version != null ? (
-                            <li className="flex items-start gap-2">
-                              <Lock className="mt-0.5 shrink-0 text-amber-600" size={16} />
-                              Requires active version {plan.requires_version}
+                            <li className="flex items-start gap-3">
+                              <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-50 text-amber-600 ring-1 ring-amber-100">
+                                <Lock size={12} strokeWidth={2.5} />
+                              </span>
+                              <span>
+                                Requires active version{' '}
+                                <span className="font-semibold text-navy">{plan.requires_version}</span>
+                              </span>
                             </li>
                           ) : (
-                            <li className="flex items-start gap-2">
-                              <Check className="mt-0.5 shrink-0 text-emerald-600" size={16} />
+                            <li className="flex items-start gap-3">
+                              <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                                <Check size={13} strokeWidth={3} />
+                              </span>
                               {included ? 'Starting access for the library' : 'Available as a starting plan'}
                             </li>
                           )}
                         </ul>
 
-                        <div className="mt-auto pt-6">
+                        <div className="mt-auto pt-7">
                           {included ? (
                             <button
                               type="button"
                               disabled
-                              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-emerald-50 text-sm font-semibold text-emerald-700"
+                              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-emerald-50 text-sm font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200"
                             >
                               {signedIn ? 'Included with your account' : 'Included for every user'}
                             </button>
@@ -343,7 +373,7 @@ export function PlansPage() {
                             <button
                               type="button"
                               disabled
-                              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-emerald-50 text-sm font-semibold text-emerald-700"
+                              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-emerald-50 text-sm font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200"
                             >
                               Plan active
                             </button>
@@ -351,7 +381,7 @@ export function PlansPage() {
                             <button
                               type="button"
                               disabled
-                              className="inline-flex h-11 w-full items-center justify-center rounded-full bg-slate-100 px-3 text-center text-sm font-semibold text-muted"
+                              className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-slate-50 px-3 text-center text-sm font-semibold text-muted ring-1 ring-inset ring-slate-200"
                             >
                               Locked until version {plan.requires_version ?? 'required'} is active
                             </button>
@@ -360,7 +390,7 @@ export function PlansPage() {
                               type="button"
                               disabled={paying || payingPlanId != null}
                               onClick={() => void buyPlan(plan)}
-                              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-navy text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
+                              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-navy text-sm font-semibold text-white transition-colors hover:bg-brand disabled:opacity-60"
                             >
                               {paying ? <Spinner className="h-4 w-4" /> : null}
                               {paying ? 'Opening checkout…' : signedIn ? 'Pay' : 'Log in to pay'}
@@ -372,7 +402,7 @@ export function PlansPage() {
                   })}
                 </div>
                 {paidPlans.length === 0 ? (
-                  <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-4 text-sm text-muted">
+                  <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-4 text-sm text-muted">
                     Paid plans will appear here when an admin publishes one. Your default plan stays included.
                   </p>
                 ) : null}
@@ -381,9 +411,9 @@ export function PlansPage() {
             </QueryState>
 
             {signedIn ? (
-              <div className="mt-10 space-y-8">
+              <div className="mt-14 space-y-10 border-t border-line pt-10">
                 <section>
-                  <h2 className="text-lg font-extrabold text-navy">Your access</h2>
+                  <h2 className="text-lg font-bold tracking-tight text-navy">Your access</h2>
                   <p className="mt-1 text-sm text-muted">
                     Unlocked versions and current entitlements for this account.
                   </p>
@@ -395,7 +425,7 @@ export function PlansPage() {
                   >
                     {entitlements ? (
                       <div className="mt-4 space-y-4">
-                        <div className="rounded-2xl border border-line bg-white p-4">
+                        <div className="rounded-xl border border-line bg-white p-4 sm:p-5">
                           {Object.keys(entitlements.active_versions_by_category).length === 0 ? (
                             <p className="text-sm text-muted">No versions are unlocked yet.</p>
                           ) : (
@@ -404,7 +434,7 @@ export function PlansPage() {
                                 ([categoryId, versions]) => (
                                   <span
                                     key={categoryId}
-                                    className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-ink"
+                                    className="rounded-md bg-blue-50 px-3 py-1.5 text-xs font-semibold text-brand-dark ring-1 ring-inset ring-blue-100"
                                   >
                                     {categoryId === 'global'
                                       ? 'Global'
@@ -418,14 +448,14 @@ export function PlansPage() {
                         </div>
 
                         {(entitlements.entitlements?.length ?? 0) === 0 ? (
-                          <p className="rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
+                          <p className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-sm text-muted">
                             No entitlements on this account yet.
                           </p>
                         ) : (
-                          <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+                          <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
                             <table className="min-w-full text-sm">
                               <thead>
-                                <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                                <tr className="border-b border-line bg-surface text-left text-xs font-semibold text-muted">
                                   <th className="px-4 py-3">Versions</th>
                                   <th className="px-4 py-3">Starts</th>
                                   <th className="px-4 py-3">Expires</th>
@@ -434,7 +464,7 @@ export function PlansPage() {
                               </thead>
                               <tbody>
                                 {entitlements.entitlements.map((item) => (
-                                  <tr key={item.id} className="border-b border-line last:border-b-0">
+                                  <tr key={item.id} className="border-b border-line transition-colors last:border-b-0 hover:bg-slate-50/70">
                                     <td className="px-4 py-3">
                                       <p className="font-semibold text-ink">
                                         {item.unlocked_versions.join(', ')}
@@ -469,7 +499,7 @@ export function PlansPage() {
                 </section>
 
                 <section>
-                  <h2 className="text-lg font-extrabold text-navy">Payment history</h2>
+                  <h2 className="text-lg font-bold tracking-tight text-navy">Payment history</h2>
                   <QueryState
                     isLoading={paymentsQuery.isLoading}
                     isError={paymentsQuery.isError}
@@ -477,14 +507,14 @@ export function PlansPage() {
                     onRetry={() => void paymentsQuery.refetch()}
                   >
                     {payments.length === 0 ? (
-                      <p className="mt-4 rounded-2xl border border-dashed border-line bg-white px-4 py-8 text-sm text-muted">
+                      <p className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-sm text-muted">
                         No payments yet. Paid plans appear here after checkout.
                       </p>
                     ) : (
-                      <div className="mt-4 overflow-x-auto rounded-2xl border border-line bg-white">
+                      <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
                         <table className="min-w-full text-sm">
                           <thead>
-                            <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
+                            <tr className="border-b border-line bg-surface text-left text-xs font-semibold text-muted">
                               <th className="px-4 py-3">Plan</th>
                               <th className="px-4 py-3">Amount</th>
                               <th className="px-4 py-3">Status</th>
@@ -495,7 +525,7 @@ export function PlansPage() {
                           </thead>
                           <tbody>
                             {payments.map((payment) => (
-                              <tr key={payment.id} className="border-b border-line last:border-b-0">
+                              <tr key={payment.id} className="border-b border-line transition-colors last:border-b-0 hover:bg-slate-50/70">
                                 <td className="px-4 py-3">
                                   <p className="font-semibold text-ink">
                                     {payment.plan_name || payment.plan_code || 'Plan'}

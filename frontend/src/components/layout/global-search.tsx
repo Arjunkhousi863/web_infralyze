@@ -121,17 +121,11 @@ export function GlobalSearch({
     <form
       ref={rootRef}
       onSubmit={(event) => void submitSearch(event)}
-      className={cn('relative', variant === 'desktop' ? 'ml-auto hidden min-w-0 md:block md:w-52 lg:w-64' : 'mb-3 md:hidden')}
+      className={cn('relative', variant === 'desktop' ? 'ml-auto hidden min-w-0 md:block md:w-52 lg:w-44 xl:w-64' : 'mb-3 md:hidden')}
       role="search"
     >
       <label className="relative block">
         <span className="sr-only">Search the site</span>
-        {variant === 'desktop' ? (
-          <Search
-            size={16}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-          />
-        ) : null}
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -147,17 +141,23 @@ export function GlobalSearch({
           autoComplete="off"
           className={
             variant === 'desktop'
-              ? 'h-10 w-full rounded-full border border-line bg-surface pl-9 pr-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15'
-              : 'h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15'
+              ? 'peer h-10 w-full rounded-full border border-line bg-surface pl-9 pr-3 text-sm text-ink outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/15'
+              : 'h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none placeholder:text-slate-400 focus:border-brand focus:bg-white focus:ring-4 focus:ring-brand/15'
           }
         />
+        {variant === 'desktop' ? (
+          <Search
+            size={16}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted peer-focus:text-brand"
+          />
+        ) : null}
       </label>
       {open ? (
         <div
           id={listId}
           role="listbox"
           className={cn(
-            'absolute top-[calc(100%+0.4rem)] z-[60] max-h-80 overflow-auto rounded-2xl border border-line bg-white py-1 shadow-xl',
+            'absolute top-[calc(100%+0.4rem)] z-[60] max-h-80 overflow-auto rounded-lg border border-line bg-white py-1 shadow-xl',
             variant === 'desktop' ? 'right-0 w-[min(22rem,calc(100vw-2rem))]' : 'left-0 right-0',
           )}
         >

@@ -221,7 +221,7 @@ export function CircularLookupAdmin({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <div className="rounded-3xl border border-line bg-white p-5 sm:p-6">
+      <div className="rounded-2xl border border-line bg-white p-5 sm:p-6">
         <h1 className="text-xl font-extrabold text-navy">{title}</h1>
         <p className="mt-1 text-sm text-muted">
           {description ??

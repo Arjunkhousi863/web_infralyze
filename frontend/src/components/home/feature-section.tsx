@@ -1,5 +1,5 @@
 import {
-  ArrowUpRight,
+  ArrowRight,
   BookOpen,
   ClipboardCheck,
   FileText,
@@ -7,7 +7,7 @@ import {
   Search,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Container } from '@/components/layout/page';
+import { HomeContainer, SectionHeader } from '@/components/home/section';
 import { features } from '@/config/site';
 
 const icons = {
@@ -19,50 +19,37 @@ const icons = {
 };
 
 export function FeatureSection() {
-  const [primary, secondary, ...rest] = features;
   return (
-    <section className="py-16">
-      <Container wide>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {[primary, secondary].map((feature) => {
+    <section className="py-16 sm:py-20">
+      <HomeContainer>
+        <SectionHeader
+          eyebrow="What's inside"
+          title="One reference for the whole QC desk"
+          description="The schedule, the circulars, the labs, and the tests — organised the way a site engineer looks for them."
+        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {features.map((feature) => {
             const Icon = icons[feature.key];
             return (
               <Link
                 key={feature.key}
                 to={feature.to}
-                className="group rounded-3xl border border-line bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                className="group flex flex-col rounded-2xl border border-line bg-white p-6 transition hover:border-brand/40 hover:shadow-[0_16px_40px_-24px_rgba(29,78,216,0.45)]"
               >
-                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-brand">
-                  <Icon size={22} />
+                <span className="grid h-10 w-10 place-items-center rounded-lg bg-blue-50 text-brand ring-1 ring-blue-100">
+                  <Icon size={20} />
                 </span>
-                <h2 className="mt-5 text-xl font-extrabold text-navy">{feature.title}</h2>
-                <p className="mt-2 text-sm leading-6 text-muted">{feature.body}</p>
-                <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-brand">
-                  Open <ArrowUpRight size={16} />
+                <h3 className="mt-5 text-base font-bold text-navy">{feature.title}</h3>
+                <p className="mt-2 flex-1 text-sm leading-6 text-muted">{feature.body}</p>
+                <span className="mt-5 inline-flex items-center gap-1 text-sm font-semibold text-brand">
+                  Open
+                  <ArrowRight size={15} className="transition group-hover:translate-x-0.5" />
                 </span>
               </Link>
             );
           })}
         </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          {rest.map((feature) => {
-            const Icon = icons[feature.key];
-            return (
-              <Link
-                key={feature.key}
-                to={feature.to}
-                className="rounded-3xl border border-line bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <span className="grid h-11 w-11 place-items-center rounded-full bg-blue-50 text-brand">
-                  <Icon size={18} />
-                </span>
-                <h2 className="mt-4 text-lg font-extrabold text-navy">{feature.title}</h2>
-                <p className="mt-2 text-sm leading-6 text-muted">{feature.body}</p>
-              </Link>
-            );
-          })}
-        </div>
-      </Container>
+      </HomeContainer>
     </section>
   );
 }

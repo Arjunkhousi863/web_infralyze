@@ -219,7 +219,7 @@ export function AdminLayout() {
               {open ? <X size={20} /> : <Menu size={20} />}
             </button>
             <Link to="/admin" aria-label="Infralyze admin" className="flex min-w-0 items-center gap-2.5">
-              <Logo className="h-11 w-11" />
+              <Logo className="h-11 w-11 rounded-2xl" />
               <span className="hidden leading-tight sm:block">
                 <span className="block text-sm font-extrabold text-navy">Infralyze</span>
                 <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">

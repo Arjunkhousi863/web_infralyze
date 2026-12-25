@@ -55,7 +55,7 @@ export function LabFilters({
             onChange={(event) => setDraft(event.target.value)}
             placeholder={searchPlaceholder}
             aria-label="Search labs"
-            className="h-10 w-full rounded-md border border-line bg-white py-2 pl-9 pr-9 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 [&::-webkit-search-cancel-button]:hidden"
+            className="h-11 w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-9 text-sm outline-none transition hover:border-slate-300 focus:border-brand focus:ring-4 focus:ring-brand/15 [&::-webkit-search-cancel-button]:hidden"
           />
           {draft ? (
             <button
@@ -75,7 +75,7 @@ export function LabFilters({
           aria-label="Lab type"
           value={labType}
           onChange={(event) => onLabTypeChange(event.target.value as 'all' | LabType)}
-          className="h-10 w-full rounded-md border border-line bg-white px-3 text-sm text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15 sm:w-48"
+          className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-ink outline-none transition hover:border-slate-300 focus:border-brand focus:ring-4 focus:ring-brand/15 sm:w-48"
         >
           {typeOptions.map((option) => (
             <option key={option.value} value={option.value}>

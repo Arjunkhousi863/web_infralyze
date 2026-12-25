@@ -7,7 +7,7 @@ import type {
 import { cn } from '@/lib/cn';
 
 const control =
-  'w-full rounded-xl border border-line bg-white px-3 text-sm text-ink outline-none transition placeholder:text-slate-400 focus:border-brand focus:ring-4 focus:ring-brand/15';
+  'w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-ink outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand focus:ring-4 focus:ring-brand/15';
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(control, 'h-11', className)} {...props} />;
@@ -63,7 +63,8 @@ export function FormBanner({
     <div
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'rounded-xl px-3 py-2 text-sm',
+        'rounded-lg px-3 py-2 text-sm ring-1 ring-inset',
+        tone === 'error' ? 'ring-rose-100' : 'ring-blue-100',
         tone === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-blue-50 text-brand-dark',
       )}
     >

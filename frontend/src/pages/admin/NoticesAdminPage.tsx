@@ -51,7 +51,7 @@ export function NoticesAdminPage() {
   return (
     <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
       <form
-        className="h-fit space-y-3 rounded-3xl border border-line bg-white p-5"
+        className="h-fit space-y-3 rounded-2xl border border-line bg-white p-5"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();
@@ -110,7 +110,7 @@ export function NoticesAdminPage() {
       >
         <ul className="space-y-3">
           {query.data?.map((item) => (
-            <li key={item.id} className="rounded-3xl border border-line bg-white p-5">
+            <li key={item.id} className="rounded-2xl border border-line bg-white p-5">
               <h2 className="font-extrabold text-navy">{item.title}</h2>
               <p className="mt-1 text-sm text-muted">{item.body}</p>
               <p className="mt-2 text-xs font-bold uppercase text-brand">
