@@ -1,16 +1,36 @@
 import axios from 'axios';
+import {
+  CalendarDays,
+  Camera,
+  Clock,
+  KeyRound,
+  Lock,
+  LogIn,
+  Mail,
+  Monitor,
+  Pencil,
+  Phone,
+  ShieldCheck,
+  Trash2,
+  TriangleAlert,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/field';
+import { Field, FormBanner, Input } from '@/components/ui/field';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/cn';
 import { getErrorMessage } from '@/lib/errors';
 import { fullName, initials, normalizePhone } from '@/lib/format';
 import { authService } from '@/services/auth.service';
 
-function formatProfileDate(value?: string | null): string {
+const DELETE_CONFIRMATION = 'DELETE';
+
+function formatProfileDate(value?: string | null, withTime = false): string {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
@@ -18,21 +38,58 @@ function formatProfileDate(value?: string | null): string {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+    ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}),
   }).format(date);
 }
 
 function displayMobile(value?: string | null): string {
-  if (!value?.trim()) return '—';
+  if (!value?.trim()) return '';
   const trimmed = value.trim();
   const digits = trimmed.replace(/\D/g, '');
-  if (trimmed.startsWith('+91') && digits.length === 12) return digits.slice(2);
+  if (trimmed.startsWith('+91') && digits.length === 12) return `+91 ${digits.slice(2, 7)} ${digits.slice(7)}`;
   return trimmed;
 }
 
-function roleLabel(role?: string | null): string {
-  const cleaned = role?.replace(/[_-]+/g, ' ').trim();
-  if (!cleaned) return '—';
+function titleCase(value?: string | null): string {
+  const cleaned = value?.replace(/[_-]+/g, ' ').trim();
+  if (!cleaned) return '';
   return cleaned.replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function methodLabel(method?: string | null): string {
+  const key = method?.toLowerCase() ?? '';
+  if (!key) return '';
+  if (key.includes('google')) return 'Google';
+  if (key.includes('phone') || key.includes('otp') || key.includes('whatsapp')) return 'WhatsApp OTP';
+  if (key.includes('email') || key.includes('password')) return 'Email and password';
+  return titleCase(method);
+}
+
+function deviceLabel(userAgent?: string | null): string {
+  if (!userAgent) return '';
+  const browser = /Edg\//.test(userAgent)
+    ? 'Edge'
+    : /OPR\//.test(userAgent)
+      ? 'Opera'
+      : /Chrome\//.test(userAgent)
+        ? 'Chrome'
+        : /Firefox\//.test(userAgent)
+          ? 'Firefox'
+          : /Safari\//.test(userAgent)
+            ? 'Safari'
+            : '';
+  const os = /Windows/.test(userAgent)
+    ? 'Windows'
+    : /Android/.test(userAgent)
+      ? 'Android'
+      : /iPhone|iPad/.test(userAgent)
+        ? 'iOS'
+        : /Mac OS X/.test(userAgent)
+          ? 'macOS'
+          : /Linux/.test(userAgent)
+            ? 'Linux'
+            : '';
+  return [browser, os].filter(Boolean).join(' on ');
 }
 
 function avatarSrc(path?: string | null): string | null {
@@ -87,29 +144,124 @@ function readAvatarFile(file: File): Promise<string> {
 
 function Modal({
   title,
+  icon: Icon,
+  tone = 'default',
   children,
   onClose,
 }: {
   title: string;
+  icon: LucideIcon;
+  tone?: 'default' | 'danger';
   children: ReactNode;
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-navy/40 px-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-navy/40 px-4 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-dialog-title"
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-black/5"
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="profile-dialog-title" className="text-lg font-bold text-ink">
-          {title}
-        </h2>
-        {children}
+        <div className="flex items-start gap-4">
+          <span
+            className={cn(
+              'grid h-10 w-10 shrink-0 place-items-center rounded-full',
+              tone === 'danger' ? 'bg-rose-50 text-rose-600' : 'bg-brand/10 text-brand',
+            )}
+          >
+            <Icon size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="profile-dialog-title" className="text-base font-bold text-ink">
+              {title}
+            </h2>
+            {children}
+          </div>
+        </div>
       </div>
     </div>
   );
+}
+
+function SettingsSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
+      <div>
+        <h2 className="text-[15px] font-bold text-ink">{title}</h2>
+        <p className="mt-1 text-sm leading-6 text-muted">{description}</p>
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+function InfoItem({
+  icon: Icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+}) {
+  return (
+    <div className="flex gap-3">
+      <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface text-muted ring-1 ring-line">
+        <Icon size={16} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+        <div className="mt-0.5 break-words text-sm font-semibold text-ink">{value}</div>
+        {hint ? <p className="mt-0.5 text-xs text-muted">{hint}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+function SecurityRow({
+  icon: Icon,
+  title,
+  description,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="flex min-w-0 gap-3">
+        <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface text-muted ring-1 ring-line">
+          <Icon size={16} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">{title}</p>
+          <p className="mt-0.5 text-sm text-muted">{description}</p>
+        </div>
+      </div>
+      {action ? <div className="shrink-0 sm:pl-4">{action}</div> : null}
+    </div>
+  );
+}
+
+function NotSet() {
+  return <span className="font-medium text-slate-400">Not added</span>;
 }
 
 export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
@@ -129,6 +281,7 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteText, setDeleteText] = useState('');
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -159,6 +312,10 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
 
   const photo = photoFailed ? null : localPhoto || avatarSrc(user.avatar_path);
   const signedInAt = user.last_login?.last_sign_in_at ?? user.last_login?.last_event_at;
+  const signInMethod = methodLabel(user.last_login?.method ?? user.login_method);
+  const device = deviceLabel(user.last_login?.user_agent);
+  const name = fullName(user.first_name, user.last_name);
+  const mobileText = displayMobile(user.mobile);
 
   function beginEdit() {
     setFirstName(user?.first_name ?? '');
@@ -242,6 +399,11 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
     }
   }
 
+  function openDelete() {
+    setDeleteText('');
+    setDeleteOpen(true);
+  }
+
   async function confirmDelete() {
     setDeleting(true);
     try {
@@ -256,187 +418,268 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
   }
 
   return (
-    <section className="space-y-4">
-      <h1 className="text-[1.7rem] font-bold tracking-tight text-ink">Profile</h1>
+    <div className="space-y-8">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-navy sm:text-[1.75rem]">
+          Account settings
+        </h1>
+        <p className="mt-1 text-sm text-muted">
+          Manage your profile, sign-in details, and account security.
+        </p>
+      </header>
 
-      <article className="flex flex-col gap-4 rounded-2xl border border-line bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <span className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-[linear-gradient(135deg,#2563eb_0%,#38bdf8_100%)] text-lg font-bold text-white">
-            {photo ? (
-              <img
-                src={photo}
-                alt=""
-                className="h-full w-full object-cover"
-                onError={() => setPhotoFailed(true)}
-              />
-            ) : (
-              initials(user.first_name, user.last_name)
-            )}
-          </span>
-          <button
-            type="button"
-            className="text-[15px] font-semibold text-brand hover:underline disabled:opacity-60"
-            onClick={() => fileRef.current?.click()}
-            disabled={uploadingPhoto}
-          >
-            {uploadingPhoto ? 'Uploading…' : 'Change photo'}
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            aria-label="Profile photo"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = '';
-              void onPhoto(file);
-            }}
-          />
-        </div>
-        <div className="text-sm leading-6 text-muted sm:text-right">
-          <p>Member since {formatProfileDate(user.created_at)}</p>
-          <p>Last sign-in {formatProfileDate(signedInAt)}</p>
-        </div>
-      </article>
-
-      <form className="rounded-2xl border border-line bg-white" onSubmit={saveProfile}>
-        <div className="divide-y divide-line">
-          <div className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-sm text-muted">Name</span>
-            {editing ? (
-              <div className="grid w-full gap-2 sm:max-w-xs sm:grid-cols-2">
-                <Input
-                  aria-label="First name"
-                  autoComplete="given-name"
-                  value={firstName}
-                  onChange={(event) => setFirstName(event.target.value)}
-                />
-                <Input
-                  aria-label="Last name"
-                  autoComplete="family-name"
-                  value={lastName}
-                  onChange={(event) => setLastName(event.target.value)}
+      <article className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+        <div
+          aria-hidden="true"
+          className="bg-grid-dark h-24 bg-[linear-gradient(120deg,#0b1b4a_0%,#1d4ed8_60%,#0284c7_100%)] sm:h-28"
+        />
+        <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+          <div className="-mt-10 flex flex-col gap-4 sm:-mt-12 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex items-end gap-4">
+              <div className="relative shrink-0">
+                <span className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-[linear-gradient(135deg,#2563eb_0%,#38bdf8_100%)] text-2xl font-bold text-white ring-4 ring-white sm:h-24 sm:w-24 sm:text-3xl">
+                  {photo ? (
+                    <img
+                      src={photo}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      onError={() => setPhotoFailed(true)}
+                    />
+                  ) : (
+                    initials(user.first_name, user.last_name)
+                  )}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Change profile photo"
+                  title="Change photo"
+                  className="absolute bottom-0.5 right-0.5 grid h-8 w-8 place-items-center rounded-full border border-line bg-white text-ink shadow-sm transition hover:bg-slate-50 disabled:opacity-60"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={uploadingPhoto}
+                >
+                  <Camera size={15} />
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  aria-label="Profile photo"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    void onPhoto(file);
+                  }}
                 />
               </div>
-            ) : (
-              <span className="text-sm font-medium text-ink sm:text-right">
-                {fullName(user.first_name, user.last_name)}
-              </span>
-            )}
+              <div className="min-w-0 pb-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="truncate text-xl font-bold text-ink">{name}</p>
+                  {showRole && user.role ? (
+                    <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-xs font-semibold text-brand ring-1 ring-brand/20">
+                      {titleCase(user.role)}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="truncate text-sm text-muted">{user.email}</p>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-fit"
+              onClick={() => fileRef.current?.click()}
+              loading={uploadingPhoto}
+            >
+              {uploadingPhoto ? 'Uploading…' : 'Change photo'}
+            </Button>
           </div>
-          <div className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-sm text-muted">Email</span>
-            <span className="break-all text-sm font-medium text-ink sm:text-right">
-              {user.email}
-            </span>
+
+          <dl className="mt-6 grid gap-4 border-t border-line pt-5 sm:grid-cols-3">
+            <div className="flex items-center gap-2.5 text-sm">
+              <CalendarDays size={16} className="text-muted" />
+              <dt className="text-muted">Member since</dt>
+              <dd className="font-semibold text-ink">{formatProfileDate(user.created_at)}</dd>
+            </div>
+            <div className="flex items-center gap-2.5 text-sm">
+              <Clock size={16} className="text-muted" />
+              <dt className="text-muted">Last sign-in</dt>
+              <dd className="font-semibold text-ink">{formatProfileDate(signedInAt)}</dd>
+            </div>
+            {signInMethod ? (
+              <div className="flex items-center gap-2.5 text-sm">
+                <LogIn size={16} className="text-muted" />
+                <dt className="text-muted">Signed in with</dt>
+                <dd className="font-semibold text-ink">{signInMethod}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+      </article>
+
+      <SettingsSection
+        title="Personal information"
+        description="Your name and contact details as they appear across Infralyze."
+      >
+        <form
+          className="rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+          onSubmit={saveProfile}
+          noValidate
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+            <h3 className="text-sm font-bold text-ink">Profile details</h3>
+            {!editing ? (
+              <Button variant="secondary" size="sm" onClick={beginEdit}>
+                <Pencil size={14} /> Edit
+              </Button>
+            ) : null}
           </div>
-          <div className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-sm text-muted">Mobile</span>
-            {editing ? (
-              <Input
-                aria-label="Mobile"
-                autoComplete="tel"
-                className="sm:max-w-xs"
-                value={mobile}
-                onChange={(event) => setMobile(event.target.value)}
-              />
-            ) : (
-              <span className="text-sm font-medium text-ink sm:text-right">
-                {displayMobile(user.mobile)}
-              </span>
-            )}
-          </div>
-          {showRole ? (
-            <div className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-sm text-muted">Role</span>
-              <span className="text-sm font-medium text-ink sm:text-right">
-                {roleLabel(user.role)}
-              </span>
+
+          {editing ? (
+            <div className="space-y-4 px-5 py-5 sm:px-6">
+              <FormBanner message={formError} />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="First name" htmlFor="profile-first">
+                  <Input
+                    id="profile-first"
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.target.value)}
+                    autoFocus
+                  />
+                </Field>
+                <Field label="Last name" htmlFor="profile-last">
+                  <Input
+                    id="profile-last"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(event) => setLastName(event.target.value)}
+                  />
+                </Field>
+              </div>
+              <Field
+                label="Email"
+                htmlFor="profile-email"
+                hint="Email is your sign-in ID and can't be changed here."
+              >
+                <div className="relative">
+                  <Input
+                    id="profile-email"
+                    value={user.email}
+                    readOnly
+                    disabled
+                    className="cursor-not-allowed bg-surface pr-9 text-muted"
+                  />
+                  <Lock
+                    size={15}
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                </div>
+              </Field>
+              <Field
+                label="Mobile"
+                htmlFor="profile-mobile"
+                hint="10-digit Indian mobile, or include the country code."
+              >
+                <Input
+                  id="profile-mobile"
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="9876543210"
+                  value={mobile}
+                  onChange={(event) => setMobile(event.target.value)}
+                />
+              </Field>
+            </div>
+          ) : (
+            <div className="grid gap-5 px-5 py-5 sm:grid-cols-2 sm:px-6">
+              <InfoItem icon={UserRound} label="Full name" value={name} />
+              <InfoItem icon={Mail} label="Email" value={user.email || <NotSet />} />
+              <InfoItem icon={Phone} label="Mobile" value={mobileText || <NotSet />} />
+              {showRole ? (
+                <InfoItem icon={ShieldCheck} label="Role" value={titleCase(user.role) || '—'} />
+              ) : null}
+            </div>
+          )}
+
+          {editing ? (
+            <div className="flex items-center justify-end gap-2 rounded-b-2xl border-t border-line bg-surface/60 px-5 py-3 sm:px-6">
+              <Button variant="secondary" size="sm" onClick={cancelEdit} disabled={saving}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" loading={saving}>
+                Save changes
+              </Button>
             </div>
           ) : null}
-        </div>
-        {formError ? (
-          <p className="px-5 pt-3 text-sm text-rose-600" role="alert">
-            {formError}
-          </p>
-        ) : null}
-        <div className="flex items-center justify-end gap-4 border-t border-line px-5 py-3">
-          {editing ? (
-            <>
-              <button
-                type="button"
-                className="text-sm font-semibold text-muted hover:text-ink"
-                onClick={cancelEdit}
-                disabled={saving}
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="text-sm font-semibold text-brand hover:underline disabled:opacity-60"
-                disabled={saving}
-              >
-                {saving ? 'Saving…' : 'Save'}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="text-sm font-semibold text-brand hover:underline"
-              onClick={beginEdit}
-            >
-              Edit
-            </button>
-          )}
-        </div>
-      </form>
+        </form>
+      </SettingsSection>
 
-      <article className="flex items-center justify-between gap-4 rounded-2xl border border-line bg-white px-5 py-4">
-        <div>
-          <p className="text-sm text-muted">Password</p>
-          <p className="mt-1 tracking-[0.18em] text-ink" aria-hidden="true">
-            ••••••••
-          </p>
+      <SettingsSection
+        title="Sign-in & security"
+        description="Keep your account secure and review your most recent sign-in."
+      >
+        <div className="divide-y divide-line rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <SecurityRow
+            icon={KeyRound}
+            title="Password"
+            description="Reset your password with a secure link sent to your email."
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setPasswordOpen(true)}>
+                Change password
+              </Button>
+            }
+          />
+          <SecurityRow
+            icon={Monitor}
+            title="Last sign-in"
+            description={
+              signedInAt
+                ? [formatProfileDate(signedInAt, true), device, signInMethod && `via ${signInMethod}`]
+                    .filter(Boolean)
+                    .join(' · ')
+                : 'No sign-in activity recorded yet.'
+            }
+          />
         </div>
-        <button
-          type="button"
-          className="shrink-0 text-sm font-semibold text-brand hover:underline"
-          onClick={() => setPasswordOpen(true)}
-        >
-          Change password
-        </button>
-      </article>
+      </SettingsSection>
 
-      <article className="rounded-2xl border border-rose-200 bg-rose-50 px-5 py-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-bold text-rose-600">Delete account</p>
-            <p className="mt-0.5 text-sm text-rose-500">
-              Permanently delete your account and everything you've uploaded.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="w-fit text-sm font-bold text-rose-600 hover:underline"
-            onClick={() => setDeleteOpen(true)}
-          >
-            Delete account
-          </button>
+      <SettingsSection
+        title="Danger zone"
+        description="Irreversible actions that affect your whole account."
+      >
+        <div className="rounded-2xl border border-rose-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+          <SecurityRow
+            icon={Trash2}
+            title="Delete account"
+            description="Permanently delete your account and everything you've uploaded. This cannot be undone."
+            action={
+              <Button variant="dangerOutline" size="sm" onClick={openDelete}>
+                Delete account
+              </Button>
+            }
+          />
         </div>
-      </article>
+      </SettingsSection>
 
       {passwordOpen ? (
         <Modal
           title="Change password"
+          icon={KeyRound}
           onClose={() => {
             if (!sendingReset) setPasswordOpen(false);
           }}
         >
-          <p className="mt-2 text-sm leading-6 text-muted">
-            {user.email
-              ? `We'll email a reset link to ${user.email}.`
-              : 'This account has no email address, so a reset link cannot be sent.'}
+          <p className="mt-1.5 text-sm leading-6 text-muted">
+            {user.email ? (
+              <>
+                We'll email a secure reset link to{' '}
+                <span className="font-semibold text-ink">{user.email}</span>. The link expires
+                after a short time.
+              </>
+            ) : (
+              'This account has no email address, so a reset link cannot be sent.'
+            )}
           </p>
           <div className="mt-5 flex justify-end gap-2">
             <Button
@@ -453,7 +696,7 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
               loading={sendingReset}
               disabled={!user.email}
             >
-              Send link
+              Send reset link
             </Button>
           </div>
         </Modal>
@@ -462,14 +705,27 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
       {deleteOpen ? (
         <Modal
           title="Delete account"
+          icon={TriangleAlert}
+          tone="danger"
           onClose={() => {
             if (!deleting) setDeleteOpen(false);
           }}
         >
-          <p className="mt-2 text-sm leading-6 text-muted">
+          <p className="mt-1.5 text-sm leading-6 text-muted">
             This permanently deletes your account and everything you've uploaded. This cannot be
             undone.
           </p>
+          <div className="mt-4">
+            <Field label={`Type ${DELETE_CONFIRMATION} to confirm`} htmlFor="delete-confirm">
+              <Input
+                id="delete-confirm"
+                autoComplete="off"
+                value={deleteText}
+                onChange={(event) => setDeleteText(event.target.value)}
+                autoFocus
+              />
+            </Field>
+          </div>
           <div className="mt-5 flex justify-end gap-2">
             <Button
               variant="secondary"
@@ -484,12 +740,13 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
               size="sm"
               onClick={() => void confirmDelete()}
               loading={deleting}
+              disabled={deleteText.trim() !== DELETE_CONFIRMATION}
             >
               Delete account
             </Button>
           </div>
         </Modal>
       ) : null}
-    </section>
+    </div>
   );
 }
