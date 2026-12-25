@@ -5,6 +5,30 @@ const ACCESS_KEY = 'infralyze.access_token';
 const REFRESH_KEY = 'infralyze.refresh_token';
 const EXPIRES_KEY = 'infralyze.expires_at';
 const USER_KEY = 'infralyze.user';
+const LAST_LOGIN_METHOD_KEY = 'infralyze.last_login_method';
+
+export type LoginMethod = 'email' | 'phone' | 'google';
+
+const LOGIN_METHODS: readonly LoginMethod[] = ['email', 'phone', 'google'];
+
+// Survives logout on purpose: it only remembers which button to highlight next time.
+export const lastLoginMethod = {
+  get(): LoginMethod | null {
+    try {
+      const value = localStorage.getItem(LAST_LOGIN_METHOD_KEY);
+      return LOGIN_METHODS.includes(value as LoginMethod) ? (value as LoginMethod) : null;
+    } catch {
+      return null;
+    }
+  },
+  set(method: LoginMethod): void {
+    try {
+      localStorage.setItem(LAST_LOGIN_METHOD_KEY, method);
+    } catch {
+      // Storage can be unavailable (private mode, quota); the hint is optional.
+    }
+  },
+};
 
 type Listener = (reason: SessionEndReason) => void;
 const listeners = new Set<Listener>();

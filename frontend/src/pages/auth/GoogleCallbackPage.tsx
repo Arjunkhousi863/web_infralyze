@@ -39,7 +39,7 @@ export function GoogleCallbackPage() {
     void authService
       .googleCallback({ access_token: accessToken, refresh_token: refreshToken })
       .then((session) => {
-        completeSession(session);
+        completeSession(session, 'google');
         if (!session.access_token) {
           setError('Google sign-in did not return a session.');
           return;

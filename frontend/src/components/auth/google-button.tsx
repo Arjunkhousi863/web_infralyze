@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { LastUsedBadge } from '@/components/auth/auth-card';
 import { Button } from '@/components/ui/button';
 import { getErrorMessage } from '@/lib/errors';
 import { authService } from '@/services/auth.service';
 
-export function GoogleButton() {
+export function GoogleButton({ lastUsed = false }: { lastUsed?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,6 +30,7 @@ export function GoogleButton() {
         onClick={() => void start()}
       >
         <GoogleMark /> Continue with Google
+        {lastUsed ? <LastUsedBadge /> : null}
       </Button>
       {error ? <p className="mt-2 text-xs font-medium text-rose-600">{error}</p> : null}
     </div>

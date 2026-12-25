@@ -14,7 +14,14 @@ import { usePageTitle } from '@/hooks/use-page-title';
 import { getErrorMessage } from '@/lib/errors';
 import { destinationFor } from '@/lib/roles';
 import { FORCED_LOGOUT_MESSAGE, FORCED_LOGOUT_TITLE } from '@/lib/session';
+import { lastLoginMethod, type LoginMethod } from '@/lib/storage';
 import type { UserProfile } from '@/types/auth';
+
+const LOGIN_METHOD_LABELS: Record<LoginMethod, string> = {
+  email: 'Email',
+  phone: 'WhatsApp OTP',
+  google: 'Google',
+};
 
 const schema = z.object({
   email: z.email('Enter a valid email'),
@@ -28,7 +35,8 @@ export function LoginPage() {
   const { loginWithEmail, forcedLogout } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [tab, setTab] = useState<'email' | 'phone'>('email');
+  const [lastMethod] = useState(() => lastLoginMethod.get());
+  const [tab, setTab] = useState<'email' | 'phone'>(lastMethod === 'phone' ? 'phone' : 'email');
   const [banner, setBanner] = useState<string | null>(null);
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
@@ -79,7 +87,17 @@ export function LoginPage() {
           <FormBanner message={FORCED_LOGOUT_MESSAGE} />
         </div>
       ) : null}
-      <AuthTabs value={tab} onChange={setTab} />
+      {lastMethod ? (
+        <p className="mb-3 text-sm text-muted">
+          Last time on this browser you signed in with{' '}
+          <span className="font-semibold text-navy">{LOGIN_METHOD_LABELS[lastMethod]}</span>.
+        </p>
+      ) : null}
+      <AuthTabs
+        value={tab}
+        onChange={setTab}
+        lastUsed={lastMethod === 'google' ? null : lastMethod}
+      />
       {tab === 'email' ? (
         <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
           <FormBanner message={banner} />
@@ -112,7 +130,7 @@ export function LoginPage() {
         <PhoneOtpForm mode="login" onSuccess={enter} />
       )}
       <AuthDivider />
-      <GoogleButton />
+      <GoogleButton lastUsed={lastMethod === 'google'} />
     </AuthCard>
   );
 }

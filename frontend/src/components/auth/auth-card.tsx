@@ -84,12 +84,22 @@ export function AuthCard({
   );
 }
 
+export function LastUsedBadge() {
+  return (
+    <span className="rounded-full bg-brand/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand ring-1 ring-brand/20">
+      Last used
+    </span>
+  );
+}
+
 export function AuthTabs({
   value,
   onChange,
+  lastUsed,
 }: {
   value: 'email' | 'phone';
   onChange: (value: 'email' | 'phone') => void;
+  lastUsed?: 'email' | 'phone' | null;
 }) {
   const tabs = [
     { id: 'email', label: 'Email' },
@@ -104,12 +114,13 @@ export function AuthTabs({
           aria-pressed={value === tab.id}
           className={
             value === tab.id
-              ? 'rounded-lg bg-white py-2 text-navy shadow-[0_1px_3px_rgba(15,23,42,0.12)] ring-1 ring-line'
-              : 'rounded-lg py-2 text-muted transition-colors hover:text-navy'
+              ? 'flex items-center justify-center gap-2 rounded-lg bg-white py-2 text-navy shadow-[0_1px_3px_rgba(15,23,42,0.12)] ring-1 ring-line'
+              : 'flex items-center justify-center gap-2 rounded-lg py-2 text-muted transition-colors hover:text-navy'
           }
           onClick={() => onChange(tab.id)}
         >
           {tab.label}
+          {lastUsed === tab.id ? <LastUsedBadge /> : null}
         </button>
       ))}
     </div>

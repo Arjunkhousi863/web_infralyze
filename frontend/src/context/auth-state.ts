@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { LoginMethod } from '@/lib/storage';
 import { authService } from '@/services/auth.service';
 import type { AuthSession, ProfileUpdate, RegisterEmailInput, UserProfile } from '@/types/auth';
 
@@ -10,7 +11,7 @@ export type AuthContextValue = {
   forcedLogout: boolean;
   loginWithEmail: (email: string, password: string) => Promise<AuthSession>;
   registerWithEmail: (input: RegisterEmailInput) => Promise<AuthSession>;
-  completeSession: (session: AuthSession) => AuthSession;
+  completeSession: (session: AuthSession, method?: LoginMethod) => AuthSession;
   sendPhoneOtp: (input: {
     phone: string;
     mode: 'login' | 'register';

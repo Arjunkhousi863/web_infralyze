@@ -5,7 +5,7 @@ import { AuthContext, type AuthContextValue, type AuthStatus } from '@/context/a
 import { isUnauthorized } from '@/lib/errors';
 import { isSessionReplacedError } from '@/lib/http';
 import { clearForcedLogoutNotice } from '@/lib/session';
-import { authStorage, sessionEvents } from '@/lib/storage';
+import { authStorage, lastLoginMethod, sessionEvents, type LoginMethod } from '@/lib/storage';
 import { authService } from '@/services/auth.service';
 import type { AuthSession, ProfileUpdate, RegisterEmailInput, UserProfile } from '@/types/auth';
 
@@ -32,10 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const completeSession = useCallback((session: AuthSession) => {
+  const completeSession = useCallback((session: AuthSession, method?: LoginMethod) => {
     if (canStartSession(session)) {
       authStorage.setSession(session);
       authStorage.setUserCache(session.user);
+      if (method) lastLoginMethod.set(method);
       clearForcedLogoutNotice();
       setForcedLogout(false);
       setUser(session.user);
@@ -127,18 +128,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithEmail = useCallback(
     async (email: string, password: string) =>
-      completeSession(await authService.loginEmail(email, password)),
+      completeSession(await authService.loginEmail(email, password), 'email'),
     [completeSession],
   );
 
   const registerWithEmail = useCallback(
-    async (input: RegisterEmailInput) => completeSession(await authService.registerEmail(input)),
+    async (input: RegisterEmailInput) =>
+      completeSession(await authService.registerEmail(input), 'email'),
     [completeSession],
   );
 
   const verifyPhoneOtp = useCallback(
     async (phone: string, token: string) =>
-      completeSession(await authService.verifyPhoneOtp(phone, token)),
+      completeSession(await authService.verifyPhoneOtp(phone, token), 'phone'),
     [completeSession],
   );
 
