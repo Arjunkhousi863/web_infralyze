@@ -521,6 +521,21 @@ export type ChapterItemMaterialTest = {
   sort_order: number;
 };
 
+export type MaterialTest = ChapterItemMaterialTest & {
+  test_on?: string | null;
+  test_material?: string[];
+  remark?: string | null;
+  data_version?: number;
+  linked_item_count?: number;
+};
+
+export type MaterialTests = {
+  material_id: string;
+  material: string;
+  is_standard: boolean;
+  tests: MaterialTest[];
+};
+
 export type ChapterItemMaterialTests = {
   chapter_item_id: string;
   material: string;

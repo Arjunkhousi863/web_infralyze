@@ -81,8 +81,7 @@ export const queryKeys = {
     ['chapter-item', admin ? 'admin' : 'user', itemId] as const,
   chapterItemTestsGrouped: (admin: boolean, itemId: string) =>
     ['chapter-item-tests', 'grouped', admin ? 'admin' : 'user', itemId] as const,
-  materialQcTests: (admin: boolean, material: string) =>
-    ['material-qc-tests', admin ? 'admin' : 'user', material] as const,
+  materialTests: (materialId: string) => ['material-tests', materialId] as const,
   adminUsers: (role: string, search: string) => ['admin', 'users', role, search] as const,
   adminRolePermissions: ['admin', 'role-permissions'] as const,
   myRolePermissions: ['role-permissions', 'me'] as const,
@@ -583,11 +582,12 @@ export function useChapterItemTestsGrouped(enabled: boolean, admin: boolean, ite
   });
 }
 
-export function useMaterialQcTests(enabled: boolean, admin: boolean, material: string) {
+export function useMaterialTests(enabled: boolean, materialId: string) {
   return useQuery({
-    queryKey: queryKeys.materialQcTests(admin, material),
-    queryFn: () => testsService.listMaterialQcTests(material, admin),
-    enabled: enabled && Boolean(material.trim()),
+    queryKey: queryKeys.materialTests(materialId),
+    queryFn: () => testsService.listMaterialTests(materialId),
+    enabled: enabled && Boolean(materialId),
+    staleTime: 5 * 60_000,
   });
 }
 

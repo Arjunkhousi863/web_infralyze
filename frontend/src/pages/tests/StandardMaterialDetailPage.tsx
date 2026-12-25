@@ -6,7 +6,7 @@ import { Breadcrumbs, PageTitle } from '@/components/layout/page';
 import { MaterialTestsView } from '@/components/tests/material-tests-view';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
-import { useAcceptanceCriteria, useMaterialQcTests, useStandardMaterials } from '@/hooks/queries';
+import { useAcceptanceCriteria, useMaterialTests, useStandardMaterials } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
@@ -22,7 +22,7 @@ export function StandardMaterialDetailPage() {
   const { loginOpen, loginNext, closeLogin, openLogin } = useLoginRequired();
   const materials = useStandardMaterials(status !== 'loading', signedIn);
   const material = materials.data?.find((item) => item.id === materialId);
-  const tests = useMaterialQcTests(signedIn && Boolean(material?.name), admin, material?.name ?? '');
+  const tests = useMaterialTests(signedIn, materialId);
   const criteria = useAcceptanceCriteria(signedIn, admin);
   const materialHref = `/standard-materials/${materialId}`;
   usePageTitle(material?.name ?? 'Construction material');
@@ -104,7 +104,7 @@ export function StandardMaterialDetailPage() {
                 >
                   <MaterialTestsView
                     material={material.name}
-                    tests={tests.data ?? []}
+                    tests={tests.data?.tests ?? []}
                     criteria={criteria.data ?? []}
                     admin={admin}
                   />
