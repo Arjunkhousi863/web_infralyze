@@ -24,9 +24,9 @@ import { Field, FormBanner, Input } from '@/components/ui/field';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
-import { getErrorMessage } from '@/lib/errors';
+import { getErrorMessage, getHttpStatus } from '@/lib/errors';
 import { fullName, initials, normalizePhone } from '@/lib/format';
-import { authService } from '@/services/auth.service';
+import { isSessionReplacedError } from '@/lib/http';
 
 const DELETE_CONFIRMATION = 'DELETE';
 
@@ -106,13 +106,15 @@ function avatarSrc(path?: string | null): string | null {
 }
 
 function deletionMessage(error: unknown): string {
-  if (
-    axios.isAxiosError(error) &&
-    (error.response?.status === 404 || error.response?.status === 405)
-  ) {
-    return 'Account deletion is not available from the auth service yet.';
+  const status = getHttpStatus(error);
+  const detail = axios.isAxiosError(error) ? error.response?.data?.detail : undefined;
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (status === 403) return 'Admin accounts cannot be deleted.';
+  if (status === 409) {
+    return 'Your account cannot be deleted right now because no admin is available to keep shared content. Contact support.';
   }
-  return getErrorMessage(error);
+  if (!axios.isAxiosError(error) || !error.response) return getErrorMessage(error);
+  return 'We could not delete your account. Please try again.';
 }
 
 function readAvatarFile(file: File): Promise<string> {
@@ -265,7 +267,7 @@ function NotSet() {
 }
 
 export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
-  const { user, updateProfile, forgotPassword, logout } = useAuth();
+  const { user, updateProfile, forgotPassword, deleteAccount } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -283,6 +285,7 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteText, setDeleteText] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     setPhotoFailed(false);
@@ -316,6 +319,7 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
   const device = deviceLabel(user.last_login?.user_agent);
   const name = fullName(user.first_name, user.last_name);
   const mobileText = displayMobile(user.mobile);
+  const canDeleteAccount = user.role?.toLowerCase() !== 'admin';
 
   function beginEdit() {
     setFirstName(user?.first_name ?? '');
@@ -401,18 +405,32 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
 
   function openDelete() {
     setDeleteText('');
+    setDeleteError(null);
     setDeleteOpen(true);
   }
 
   async function confirmDelete() {
+    if (deleting) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
-      await authService.deleteAccount();
-      await logout();
-      toast('Account deleted');
-      navigate('/');
+      await deleteAccount();
+      navigate('/login', { replace: true });
     } catch (error) {
-      toast(deletionMessage(error), 'error');
+      const status = getHttpStatus(error);
+      if (status === 401 || status === 404) {
+        if (!isSessionReplacedError(error)) {
+          toast(
+            status === 404
+              ? 'This account no longer exists. Please log in again.'
+              : 'Your session has ended. Please log in again.',
+            'error',
+          );
+        }
+        navigate('/login', { replace: true });
+        return;
+      }
+      setDeleteError(deletionMessage(error));
       setDeleting(false);
     }
   }
@@ -644,23 +662,25 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
         </div>
       </SettingsSection>
 
-      <SettingsSection
-        title="Danger zone"
-        description="Irreversible actions that affect your whole account."
-      >
-        <div className="rounded-2xl border border-rose-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-          <SecurityRow
-            icon={Trash2}
-            title="Delete account"
-            description="Permanently delete your account and everything you've uploaded. This cannot be undone."
-            action={
-              <Button variant="dangerOutline" size="sm" onClick={openDelete}>
-                Delete account
-              </Button>
-            }
-          />
-        </div>
-      </SettingsSection>
+      {canDeleteAccount ? (
+        <SettingsSection
+          title="Danger zone"
+          description="Irreversible actions that affect your whole account."
+        >
+          <div className="rounded-2xl border border-rose-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <SecurityRow
+              icon={Trash2}
+              title="Delete account"
+              description="Permanently delete your account, profile, quiz history, and plan access. This cannot be undone."
+              action={
+                <Button variant="dangerOutline" size="sm" onClick={openDelete}>
+                  Delete account
+                </Button>
+              }
+            />
+          </div>
+        </SettingsSection>
+      ) : null}
 
       {passwordOpen ? (
         <Modal
@@ -702,9 +722,9 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
         </Modal>
       ) : null}
 
-      {deleteOpen ? (
+      {deleteOpen && canDeleteAccount ? (
         <Modal
-          title="Delete account"
+          title="Delete account?"
           icon={TriangleAlert}
           tone="danger"
           onClose={() => {
@@ -712,9 +732,14 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
           }}
         >
           <p className="mt-1.5 text-sm leading-6 text-muted">
-            This permanently deletes your account and everything you've uploaded. This cannot be
-            undone.
+            This will permanently delete your account, login, profile, quiz history, and plan
+            access. Payment records are kept for billing history. This cannot be undone.
           </p>
+          {deleteError ? (
+            <div className="mt-4">
+              <FormBanner message={deleteError} />
+            </div>
+          ) : null}
           <div className="mt-4">
             <Field label={`Type ${DELETE_CONFIRMATION} to confirm`} htmlFor="delete-confirm">
               <Input
@@ -722,6 +747,12 @@ export function ProfileSection({ showRole = false }: { showRole?: boolean }) {
                 autoComplete="off"
                 value={deleteText}
                 onChange={(event) => setDeleteText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && deleteText.trim() === DELETE_CONFIRMATION) {
+                    void confirmDelete();
+                  }
+                }}
+                disabled={deleting}
                 autoFocus
               />
             </Field>

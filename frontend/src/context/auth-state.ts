@@ -21,6 +21,7 @@ export type AuthContextValue = {
   verifyPhoneOtp: (phone: string, token: string) => Promise<AuthSession>;
   forgotPassword: (email: string) => ReturnType<typeof authService.forgotPassword>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   updateProfile: (input: ProfileUpdate) => Promise<UserProfile>;
 };
 

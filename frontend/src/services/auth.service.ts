@@ -81,8 +81,11 @@ export const authService = {
     const { data } = await authHttp.patch<UserProfile>('/api/v1/auth/me', input);
     return data;
   },
-  async deleteAccount(): Promise<void> {
-    await authHttp.delete('/api/v1/auth/me');
+  async deleteAccount(): Promise<MessageResponse> {
+    const { data } = await authHttp.delete<MessageResponse>('/api/v1/user/me', {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    return data;
   },
   async loginHistory(limit = 20): Promise<LoginHistory> {
     const { data } = await authHttp.get<LoginHistory>('/api/v1/auth/me/login-history', {

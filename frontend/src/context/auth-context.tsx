@@ -3,10 +3,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AuthContext, type AuthContextValue, type AuthStatus } from '@/context/auth-state';
 import { useToast } from '@/hooks/use-toast';
-import { getErrorMessage, isUnauthorized } from '@/lib/errors';
+import { getErrorMessage, getHttpStatus, isUnauthorized } from '@/lib/errors';
 import { isSessionReplacedError } from '@/lib/http';
 import { clearForcedLogoutNotice } from '@/lib/session';
-import { authStorage, lastLoginMethod, sessionEvents, type LoginMethod } from '@/lib/storage';
+import {
+  authStorage,
+  clearDeletedAccountData,
+  lastLoginMethod,
+  sessionEvents,
+  type LoginMethod,
+} from '@/lib/storage';
 import { authService } from '@/services/auth.service';
 import type { AuthSession, ProfileUpdate, RegisterEmailInput, UserProfile } from '@/types/auth';
 
@@ -170,6 +176,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast('Logout successful!');
   }, [becomeAnonymous, toast]);
 
+  const deleteAccount = useCallback(async () => {
+    const userId = user?.id;
+    try {
+      await authService.deleteAccount();
+    } catch (error) {
+      if (getHttpStatus(error) === 404) becomeAnonymous(false);
+      throw error;
+    }
+    // The account is gone server-side, so skip /auth/logout and /auth/refresh.
+    clearDeletedAccountData(userId);
+    becomeAnonymous(false);
+    toast('Your account has been deleted.');
+  }, [becomeAnonymous, toast, user?.id]);
+
   const updateProfile = useCallback(async (input: ProfileUpdate) => {
     const profile = await authService.updateMe(input);
     authStorage.setUserCache(profile);
@@ -190,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       forgotPassword: (email: string) =>
         authService.forgotPassword(email, `${window.location.origin}/login`),
       logout,
+      deleteAccount,
       updateProfile,
     }),
     [
@@ -201,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeSession,
       verifyPhoneOtp,
       logout,
+      deleteAccount,
       updateProfile,
     ],
   );

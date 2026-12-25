@@ -60,6 +60,31 @@ export const authStorage = {
   },
 };
 
+const DELETED_ACCOUNT_LOCAL_KEYS = [
+  LAST_LOGIN_METHOD_KEY,
+  'infralyze.quiz.best',
+  'infralyze.quiz.last',
+];
+
+const DELETED_ACCOUNT_SESSION_KEYS = [
+  'infralyze.quiz.session',
+  'infralyze.session_replaced_notice',
+];
+
+export function clearDeletedAccountData(userId?: string | null): void {
+  authStorage.clear();
+  try {
+    DELETED_ACCOUNT_LOCAL_KEYS.forEach((key) => localStorage.removeItem(key));
+    if (userId) {
+      localStorage.removeItem(`infralyze-avatar:${userId}`);
+      localStorage.removeItem(`infralyze.workspace_bookmarks:${userId}`);
+    }
+    DELETED_ACCOUNT_SESSION_KEYS.forEach((key) => sessionStorage.removeItem(key));
+  } catch {
+    // Storage can be unavailable; tokens were already cleared above.
+  }
+}
+
 export const sessionEvents = {
   subscribe(listener: Listener): () => void {
     listeners.add(listener);

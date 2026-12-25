@@ -56,6 +56,12 @@ function isLogoutRequest(url?: string): boolean {
   return url.includes('/auth/logout') || url.includes('/user/logout');
 }
 
+function isAccountDeleteRequest(config: InternalAxiosRequestConfig): boolean {
+  if (config.method?.toLowerCase() !== 'delete' || !config.url) return false;
+  const path = config.url.split('?')[0];
+  return path.endsWith('/api/v1/user/me') || path.endsWith('/api/v1/auth/me');
+}
+
 function isOptionalAuth(url?: string): boolean {
   if (!url) return false;
   if (url === '/api/v1/role-permissions' || url.startsWith('/api/v1/role-permissions?')) {
@@ -153,6 +159,12 @@ function installRefresh(client: AxiosInstance): void {
       }
 
       if (isLogoutRequest(config.url)) {
+        return Promise.reject(error);
+      }
+
+      // Account deletion must never trigger a token refresh.
+      if (isAccountDeleteRequest(config)) {
+        endSession('expired');
         return Promise.reject(error);
       }
 
