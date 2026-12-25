@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { AuthCard } from '@/components/auth/auth-card';
 import { Spinner } from '@/components/ui/spinner';
 import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { getErrorMessage } from '@/lib/errors';
 import { destinationFor } from '@/lib/roles';
@@ -11,13 +12,18 @@ import { authService } from '@/services/auth.service';
 export function GoogleCallbackPage() {
   usePageTitle('Signing in');
   const { completeSession } = useAuth();
+  const toast = useToast();
   const navigate = useNavigate();
   const started = useRef(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorState] = useState<string | null>(null);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    function setError(message: string) {
+      setErrorState(message);
+      toast(message, 'error');
+    }
     const params = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     const providerError =
@@ -44,10 +50,11 @@ export function GoogleCallbackPage() {
           setError('Google sign-in did not return a session.');
           return;
         }
+        toast('Login successful!');
         navigate(destinationFor(session.user.role, null), { replace: true });
       })
       .catch((caught: unknown) => setError(getErrorMessage(caught)));
-  }, [completeSession, navigate]);
+  }, [completeSession, navigate, toast]);
 
   return (
     <AuthCard title="Signing you in" subtitle="Finishing the Google redirect." footer={null}>

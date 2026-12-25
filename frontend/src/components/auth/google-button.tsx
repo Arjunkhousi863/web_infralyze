@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { LastUsedBadge } from '@/components/auth/auth-card';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
 import { authService } from '@/services/auth.service';
 
 export function GoogleButton({ lastUsed = false }: { lastUsed?: boolean }) {
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -16,6 +18,7 @@ export function GoogleButton({ lastUsed = false }: { lastUsed?: boolean }) {
       window.location.assign(url);
     } catch (caught) {
       setError(getErrorMessage(caught));
+      toast(getErrorMessage(caught), 'error');
       setBusy(false);
     }
   }

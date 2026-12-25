@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AuthContext, type AuthContextValue, type AuthStatus } from '@/context/auth-state';
-import { isUnauthorized } from '@/lib/errors';
+import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage, isUnauthorized } from '@/lib/errors';
 import { isSessionReplacedError } from '@/lib/http';
 import { clearForcedLogoutNotice } from '@/lib/session';
 import { authStorage, lastLoginMethod, sessionEvents, type LoginMethod } from '@/lib/storage';
@@ -17,6 +18,7 @@ function canStartSession(session: AuthSession): boolean {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const toast = useToast();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [forcedLogout, setForcedLogout] = useState(false);
@@ -126,22 +128,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [becomeAnonymous, status]);
 
+  const startSession = useCallback(
+    async (request: Promise<AuthSession>, method: LoginMethod, successMessage: string) => {
+      try {
+        const session = completeSession(await request, method);
+        if (canStartSession(session)) toast(successMessage);
+        return session;
+      } catch (error) {
+        toast(getErrorMessage(error), 'error');
+        throw error;
+      }
+    },
+    [completeSession, toast],
+  );
+
   const loginWithEmail = useCallback(
-    async (email: string, password: string) =>
-      completeSession(await authService.loginEmail(email, password), 'email'),
-    [completeSession],
+    (email: string, password: string) =>
+      startSession(authService.loginEmail(email, password), 'email', 'Login successful!'),
+    [startSession],
   );
 
   const registerWithEmail = useCallback(
-    async (input: RegisterEmailInput) =>
-      completeSession(await authService.registerEmail(input), 'email'),
-    [completeSession],
+    (input: RegisterEmailInput) =>
+      startSession(authService.registerEmail(input), 'email', 'Account created successfully!'),
+    [startSession],
   );
 
   const verifyPhoneOtp = useCallback(
-    async (phone: string, token: string) =>
-      completeSession(await authService.verifyPhoneOtp(phone, token), 'phone'),
-    [completeSession],
+    (phone: string, token: string) =>
+      startSession(authService.verifyPhoneOtp(phone, token), 'phone', 'Login successful!'),
+    [startSession],
   );
 
   const logout = useCallback(async () => {
@@ -151,7 +167,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Local sign-out still proceeds if the auth service is unreachable.
     }
     becomeAnonymous(false);
-  }, [becomeAnonymous]);
+    toast('Logout successful!');
+  }, [becomeAnonymous, toast]);
 
   const updateProfile = useCallback(async (input: ProfileUpdate) => {
     const profile = await authService.updateMe(input);

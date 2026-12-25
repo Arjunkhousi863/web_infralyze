@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, FormBanner, Input } from '@/components/ui/field';
 import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
 import { normalizePhone } from '@/lib/format';
 import type { UserProfile } from '@/types/auth';
@@ -15,6 +16,7 @@ export function PhoneOtpForm({
   onSuccess: (user: UserProfile) => void;
 }) {
   const { sendPhoneOtp, verifyPhoneOtp } = useAuth();
+  const toast = useToast();
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [phone, setPhone] = useState('');
   const [firstName, setFirstName] = useState('');
@@ -41,6 +43,7 @@ export function PhoneOtpForm({
       setStep('otp');
     } catch (error) {
       setBanner(getErrorMessage(error));
+      toast(getErrorMessage(error), 'error');
     } finally {
       setBusy(false);
     }
