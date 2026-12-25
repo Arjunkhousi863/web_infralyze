@@ -35,7 +35,7 @@ export function HeroSection({ stats, notice }: { stats: Stat[]; notice: string }
         (item.slug.includes('road') || item.name.toLowerCase().includes('road')),
     ) ?? categories.data?.find((item) => !item.coming_soon);
   const exploreTo = roadBridge ? `/sors/${roadBridge.slug}` : '/sors';
-  const secondary = user ? (canOpenAdmin ? '/admin' : exploreTo) : '/register';
+  const secondary = user ? (canOpenAdmin ? '/admin' : '/circulars') : '/register';
   const secondaryLabel = user
     ? canOpenAdmin
       ? 'Open admin'
