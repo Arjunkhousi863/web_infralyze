@@ -45,6 +45,16 @@ function formatListDate(value?: string) {
   }).format(date);
 }
 
+function isCircularDate(value: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
 export function CircularsPage() {
   usePageTitle('Circulars');
   const { status } = useAuth();
@@ -176,7 +186,7 @@ export function CircularsPage() {
         title: title.trim(),
         issued_by: issuedBy.trim(),
         category: category.trim() || 'General',
-        circular_date: circularDate || undefined,
+        circular_date: circularDate.trim(),
         description: htmlToCriteriaText(description),
         data_version: editingId ? Math.max(editingVersion, 1) : 1,
         file,
@@ -291,7 +301,7 @@ export function CircularsPage() {
       setEditingVersion(fresh.data_version || 1);
       setTitle(fresh.title);
       setCategory(fresh.category);
-      setCircularDate(fresh.circular_date?.slice(0, 10) || today());
+      setCircularDate(fresh.circular_date?.slice(0, 10) || '');
       setIssuedBy(fresh.issued_by);
       setDescription(fresh.description_html);
       setFile(null);
@@ -319,8 +329,9 @@ export function CircularsPage() {
   }
 
   const canSubmit =
-    Boolean(title.trim() && issuedBy.trim() && circularDate && criteriaPlainText(description)) &&
-    (Boolean(editingId) || Boolean(file));
+    Boolean(
+      title.trim() && issuedBy.trim() && isCircularDate(circularDate) && criteriaPlainText(description),
+    ) && (Boolean(editingId) || Boolean(file));
 
   if (status === 'loading') {
     return (
@@ -345,6 +356,10 @@ export function CircularsPage() {
           className="mt-6 rounded-2xl border border-line bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
           onSubmit={(event) => {
             event.preventDefault();
+            if (!isCircularDate(circularDate)) {
+              toast('Circular date is required', 'error');
+              return;
+            }
             if (!canSubmit) {
               toast('Fill in every required field and choose a PDF', 'error');
               return;
@@ -389,6 +404,7 @@ export function CircularsPage() {
               <input
                 className={`${fieldClass} mt-1`}
                 type="date"
+                required
                 value={circularDate}
                 onChange={(event) => setCircularDate(event.target.value)}
               />

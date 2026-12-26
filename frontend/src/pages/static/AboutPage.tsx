@@ -63,18 +63,24 @@ export function AboutPage() {
           <div className="space-y-4">
             <h2 className="text-lg font-extrabold text-navy">Our mission</h2>
             <p>
-              Infralyze is a reference and quality-control app for civil engineering teams,
-              currently scoped to the MP Public Works Department Schedule of Rates (SOR): Road &amp;
-              Bridge. It brings rate-item specifications, departmental circulars, IS/IRC/MoRTH codes,
-              and test records together in one place, so engineers aren&apos;t hunting through paper
-              files and scattered PDFs to do their job.
+              Infralyze is a reference and quality-control app for civil engineers, currently focused
+              primarily on the &apos;Schedule of Rates&apos; (SOR) for Roads &amp; Bridges issued by
+              the Madhya Pradesh Public Works Department (PWD), dated April 11th, 2025. It
+              consolidates specifications for SOR items—along with the required tests, corresponding
+              acceptance criteria and their frequency, departmental circulars and reference of
+              relevant IS/IRC/MoRTH codes—into a single platform. This eliminates the need for
+              engineers to search through physical files or scattered PDF documents to carry out
+              their work.
             </p>
             <p>
-              Field engineers get fast answers on scope, materials, job-mix formulas, and
-              opening-to-traffic criteria while they&apos;re on site. Office and QC engineers track
-              circulars and test records. Admins and maintainers curate the reference data that
-              everyone else relies on. The goal is simple: one trustworthy source, instead of many
-              unreliable ones.
+              Field engineers on-site can get immediate answers regarding the various tests required
+              for selection of construction materials, as well as those necessary during the
+              execution of work. Office and QC engineers can track circulars and testing criteria.
+            </p>
+            <p>
+              Admin and maintenance teams prepare and organize the reference data upon which everyone
+              else relies. The goal is straightforward: to have a single, reliable source of
+              information rather than multiple, unreliable ones.
             </p>
           </div>
         </section>

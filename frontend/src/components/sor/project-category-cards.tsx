@@ -28,6 +28,12 @@ export function ProjectCategoryCards({
   );
 }
 
+function isRoadBridgeSor(category: ProjectCategory) {
+  const slug = category.slug.toLowerCase();
+  const name = category.name.toLowerCase();
+  return slug.includes('road') || name.includes('road');
+}
+
 function ProjectCategoryCard({ category }: { category: ProjectCategory }) {
   const { Icon } = projectCategoryIcon(category.icon);
   const content = (
@@ -63,6 +69,11 @@ function ProjectCategoryCard({ category }: { category: ProjectCategory }) {
           )}
         </div>
         <h3 className="mt-3 text-2xl font-extrabold leading-tight">{category.name}</h3>
+        {!category.coming_soon && isRoadBridgeSor(category) ? (
+          <p className="mt-1.5 text-sm font-semibold text-white/90">
+            In force from April 11th, 2025
+          </p>
+        ) : null}
       </div>
     </>
   );

@@ -55,7 +55,9 @@ function appendForm(body: FormData, input: CircularWrite) {
   if (input.title != null) body.append('title', input.title);
   if (input.issued_by != null) body.append('issued_by', input.issued_by);
   if (input.category) body.append('category', input.category);
-  if (input.circular_date) body.append('circular_date', input.circular_date);
+  if (input.circular_date != null && String(input.circular_date).trim()) {
+    body.append('circular_date', String(input.circular_date).trim());
+  }
   if (input.description != null) body.append('description', input.description);
   if (input.notify_push != null) body.append('notify_push', String(input.notify_push));
   if (input.data_version != null) body.append('data_version', String(input.data_version));

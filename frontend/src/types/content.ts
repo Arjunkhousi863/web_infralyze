@@ -369,7 +369,7 @@ export type CircularWrite = {
   title: string;
   issued_by: string;
   category?: string;
-  circular_date?: string;
+  circular_date: string;
   description?: string;
   notify_push?: boolean;
   data_version?: number;
