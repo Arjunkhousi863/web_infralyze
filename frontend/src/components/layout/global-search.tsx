@@ -171,7 +171,7 @@ export function GlobalSearch({
                 role="option"
                 aria-selected={index === active}
                 className={cn(
-                  'block px-3 py-2',
+                  'block cursor-pointer px-3 py-2',
                   index === active ? 'bg-blue-50' : 'hover:bg-slate-50',
                 )}
                 onMouseEnter={() => setActive(index)}
@@ -193,7 +193,7 @@ export function GlobalSearch({
           {query.trim().length >= 2 ? (
             <Link
               to={`/search?q=${encodeURIComponent(query.trim())}`}
-              className="block border-t border-line px-3 py-2 text-xs font-semibold text-brand hover:bg-slate-50"
+              className="block cursor-pointer border-t border-line px-3 py-2 text-xs font-semibold text-brand hover:bg-slate-50"
               onClick={() => {
                 setOpen(false);
                 onNavigate?.();

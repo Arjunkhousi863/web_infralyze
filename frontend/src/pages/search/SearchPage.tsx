@@ -30,7 +30,7 @@ export function SearchPage() {
       <PageHeader
         eyebrow="Search"
         title={q ? `Results for “${q}”` : 'Search the site'}
-        subtitle="Sections, SOR items, circulars, labs, and materials. Two characters minimum."
+        subtitle="Sections, SOR chapters and items, circulars, labs, and materials. Two characters minimum."
       />
       <Container className="py-10">
         {q.trim().length < 2 ? (
@@ -56,7 +56,7 @@ export function SearchPage() {
                   <li key={`${hit.kind}-${hit.id}`}>
                     <Link
                       to={hit.href}
-                      className="block rounded-2xl border border-line bg-white p-5"
+                      className="block cursor-pointer rounded-2xl border border-line bg-white p-5 hover:border-brand/40 hover:bg-slate-50/70"
                     >
                       <Badge tone="brand">{globalKindLabel(hit.kind)}</Badge>
                       <h2 className="mt-2 text-lg font-extrabold text-navy">{hit.title}</h2>

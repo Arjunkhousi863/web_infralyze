@@ -181,7 +181,7 @@ export type QuizPublicQuestion = {
 
 export type QuizSession = {
   attempt_id: string;
-  guest_token: string;
+  guest_token: string | null;
   title: string;
   description: string;
   total: number;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
@@ -12,7 +12,12 @@ import {
   recordQuizScore,
   type QuizRecord,
 } from '@/lib/quiz-score';
-import { clearQuizSession, readQuizSession, saveQuizSession } from '@/lib/quiz-session';
+import {
+  clearQuizSession,
+  readQuizSession,
+  saveQuizSession,
+  type StoredQuizSession,
+} from '@/lib/quiz-session';
 import { quizService } from '@/services/quiz.service';
 import type {
   QuizAnswerKeyItem,
@@ -47,6 +52,7 @@ export function QuizPlayer({
   const [error, setError] = useState<string | null>(null);
   const [best, setBest] = useState<QuizRecord | null>(() => readBestScore());
   const [last, setLast] = useState<QuizRecord | null>(() => readLastScore());
+  const lastAttemptRef = useRef<StoredQuizSession | null>(readQuizSession());
 
   const question = session?.questions[index];
   const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
@@ -63,6 +69,7 @@ export function QuizPlayer({
       try {
         const detail = await quizService.answerKey(stored.attempt_id, stored.guest_token);
         if (cancelled) return;
+        lastAttemptRef.current = stored;
         setSession({
           attempt_id: stored.attempt_id,
           guest_token: stored.guest_token,
@@ -92,12 +99,26 @@ export function QuizPlayer({
     };
   }, [user, phase, title, description]);
 
+  function previousAttempt(): StoredQuizSession | null {
+    if (session?.attempt_id) {
+      return { attempt_id: session.attempt_id, guest_token: session.guest_token ?? null };
+    }
+    return lastAttemptRef.current ?? readQuizSession();
+  }
+
   async function begin(kind: 'start' | 'retake') {
     setBusy(true);
     setError(null);
     try {
-      const next = kind === 'retake' ? await quizService.retake() : await quizService.start();
-      saveQuizSession({ attempt_id: next.attempt_id, guest_token: next.guest_token });
+      const previous = previousAttempt();
+      const next =
+        kind === 'retake' ? await quizService.retake(previous) : await quizService.start(previous);
+      if (!next.attempt_id || !next.questions.length) {
+        throw new Error('The quiz server did not return a new paper.');
+      }
+      const stored = { attempt_id: next.attempt_id, guest_token: next.guest_token ?? null };
+      lastAttemptRef.current = stored;
+      saveQuizSession(stored);
       setSession(next);
       setAnswers({});
       setIndex(0);
@@ -315,13 +336,7 @@ export function QuizPlayer({
 
         {error ? <p className="mt-4 text-sm font-medium text-rose-600">{error}</p> : null}
         <div className="mt-6 flex flex-wrap gap-2">
-          <Button
-            loading={busy}
-            onClick={() => {
-              clearQuizSession();
-              void begin('retake');
-            }}
-          >
+          <Button loading={busy} onClick={() => void begin('retake')}>
             Retake
           </Button>
           <Button
@@ -329,8 +344,11 @@ export function QuizPlayer({
             onClick={() => {
               clearQuizSession();
               setSession(null);
+              setAnswers({});
+              setIndex(0);
               setResult(null);
               setAnswerKey(null);
+              setError(null);
               setPhase('ready');
             }}
           >

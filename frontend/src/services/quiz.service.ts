@@ -10,25 +10,69 @@ import type {
   QuizSubmitResult,
 } from '@/types/content';
 
+export type QuizPreviousAttempt = {
+  attempt_id: string;
+  guest_token?: string | null;
+};
+
+const noStore = {
+  headers: {
+    'Cache-Control': 'no-store',
+    Pragma: 'no-cache',
+  },
+};
+
+function previousAttemptBody(previous?: QuizPreviousAttempt | null) {
+  if (!previous?.attempt_id) return {};
+  return {
+    previous_attempt_id: previous.attempt_id,
+    guest_token: previous.guest_token || undefined,
+  };
+}
+
+function normalizeSession(data: QuizSession): QuizSession {
+  const questions = Array.isArray(data.questions) ? data.questions : [];
+  return {
+    attempt_id: data.attempt_id,
+    guest_token: data.guest_token || null,
+    title: data.title,
+    description: data.description,
+    total: data.total || questions.length,
+    questions,
+  };
+}
+
 export const quizService = {
   async settings(): Promise<QuizSettings> {
     const { data } = await authHttp.get<QuizSettings>('/api/v1/quiz/settings');
     return data;
   },
-  async start(): Promise<QuizSession> {
-    const { data } = await authHttp.post<QuizSession>('/api/v1/quiz/start');
-    return data;
+  async start(previous?: QuizPreviousAttempt | null): Promise<QuizSession> {
+    const { data } = await authHttp.post<QuizSession>(
+      '/api/v1/quiz/start',
+      previousAttemptBody(previous),
+      noStore,
+    );
+    return normalizeSession(data);
   },
-  async retake(): Promise<QuizSession> {
-    const { data } = await authHttp.post<QuizSession>('/api/v1/quiz/retake');
-    return data;
+  async retake(previous?: QuizPreviousAttempt | null): Promise<QuizSession> {
+    const { data } = await authHttp.post<QuizSession>(
+      '/api/v1/quiz/retake',
+      previousAttemptBody(previous),
+      noStore,
+    );
+    return normalizeSession(data);
   },
   async submit(input: {
     attempt_id: string;
-    guest_token: string;
+    guest_token?: string | null;
     answers: Array<{ question_id: string; selected_option: number }>;
   }): Promise<QuizSubmitResult> {
-    const { data } = await authHttp.post<QuizSubmitResult>('/api/v1/quiz/submit', input);
+    const { data } = await authHttp.post<QuizSubmitResult>('/api/v1/quiz/submit', {
+      attempt_id: input.attempt_id,
+      answers: input.answers,
+      ...(input.guest_token ? { guest_token: input.guest_token } : {}),
+    });
     return data;
   },
   async attempt(attemptId: string, guestToken?: string | null): Promise<QuizAttemptDetail> {

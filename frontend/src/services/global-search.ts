@@ -1,11 +1,14 @@
+import { chapterItemsService } from '@/services/chapter-items.service';
+import { chaptersService } from '@/services/chapters.service';
 import { circularsService } from '@/services/circulars.service';
 import { contentService } from '@/services/content.service';
 import { labsService } from '@/services/labs.service';
-import { library } from '@/services/library-store';
 import { projectCategoriesService } from '@/services/project-categories.service';
 import { testsService } from '@/services/tests.service';
 import { labSearchBlob } from '@/lib/lab';
 import type {
+  Chapter,
+  ChapterItem,
   Lab,
   MasterTest,
   AcceptanceCriterion,
@@ -22,6 +25,7 @@ export type GlobalSearchKind =
   | 'criteria'
   | 'circular'
   | 'sor_item'
+  | 'sor_chapter'
   | 'sor_category'
   | 'code';
 
@@ -44,6 +48,8 @@ type SearchOptions = {
 type SiteIndex = {
   labs: Lab[];
   categories: ProjectCategory[];
+  chapters: Chapter[];
+  chapterItems: ChapterItem[];
   tests: MasterTest[];
   criteria: AcceptanceCriterion[];
   materials: TestMaterial[];
@@ -195,9 +201,11 @@ async function loadIndex(options: SearchOptions): Promise<SiteIndex> {
   if (cache && cache.key === key && Date.now() - cache.at < 30_000) return cache.promise;
 
   const promise = (async () => {
-    const [labs, categories, tests, criteria, materials] = await Promise.all([
+    const [labs, categories, chapters, chapterItems, tests, criteria, materials] = await Promise.all([
       settled(labsService.listPublic(), []),
       settled(projectCategoriesService.listPublic(), []),
+      settled(chaptersService.list(options.admin), []),
+      settled(chapterItemsService.list(options.admin), []),
       options.staff ? settled(testsService.listTests(options.admin), []) : Promise.resolve([]),
       options.staff ? settled(testsService.listCriteria(options.admin), []) : Promise.resolve([]),
       settled(testsService.listStandardMaterials(options.signedIn), []),
@@ -205,6 +213,8 @@ async function loadIndex(options: SearchOptions): Promise<SiteIndex> {
     return {
       labs: Array.isArray(labs) ? labs : [],
       categories: Array.isArray(categories) ? categories : [],
+      chapters: Array.isArray(chapters) ? chapters : [],
+      chapterItems: Array.isArray(chapterItems) ? chapterItems : [],
       tests: Array.isArray(tests) ? tests : [],
       materials: Array.isArray(materials) ? materials : [],
       criteria: Array.isArray(criteria) ? criteria : [],
@@ -220,17 +230,14 @@ async function loadIndex(options: SearchOptions): Promise<SiteIndex> {
   }
 }
 
-function sorItems() {
-  const items = [];
-  let page = 1;
-  for (;;) {
-    const result = library.items('road-and-bridge', { page });
-    items.push(...result.items);
-    if (!result.items.length || items.length >= result.total) break;
-    page += 1;
-    if (page > 50) break;
-  }
-  return items;
+function categorySlug(
+  categories: ProjectCategory[],
+  categoryId?: string | null,
+  slug?: string | null,
+): string | null {
+  if (slug) return slug;
+  if (!categoryId) return null;
+  return categories.find((category) => category.id === categoryId)?.slug ?? null;
 }
 
 export function globalKindLabel(kind: GlobalSearchKind): string {
@@ -242,6 +249,7 @@ export function globalKindLabel(kind: GlobalSearchKind): string {
   if (kind === 'criteria') return 'Acceptance criteria';
   if (kind === 'circular') return 'Circular';
   if (kind === 'sor_item') return 'SOR item';
+  if (kind === 'sor_chapter') return 'Chapter';
   if (kind === 'sor_category') return 'SOR';
   if (kind === 'code') return 'Code';
   return 'Result';
@@ -366,19 +374,57 @@ export async function searchSite(query: string, options: SearchOptions): Promise
     });
   }
 
-  for (const item of sorItems()) {
+  const chaptersById = new Map(index.chapters.map((chapter) => [chapter.id, chapter]));
+
+  for (const chapter of index.chapters) {
     const score = scoreText(
       q,
-      `${item.item_code} ${item.description}`,
-      `${item.scope} ${item.materials} ${item.chapter_title} ${item.chapter_code}`,
+      `${chapter.chapter_number} ${chapter.title}`,
+      `${chapter.description ?? ''} ${chapter.project_category_name ?? ''}`,
     );
     if (!score) continue;
+    const slug = categorySlug(
+      index.categories,
+      chapter.project_category_id,
+      chapter.project_category_slug,
+    );
     hits.push({
-      id: String(item.id),
+      id: chapter.id,
+      kind: 'sor_chapter',
+      title: `${chapter.chapter_number} ${chapter.title}`,
+      subtitle: chapter.project_category_name || 'SOR chapter',
+      href: slug ? `/sors/${slug}/chapters/${chapter.id}` : '/sors',
+      score: score + 2,
+    });
+  }
+
+  for (const item of index.chapterItems) {
+    const score = scoreText(
+      q,
+      `${item.item_number} ${item.title}`,
+      `${item.description ?? ''} ${item.scope ?? ''} ${item.chapter_title ?? ''} ${item.chapter_number ?? ''}`,
+    );
+    if (!score) continue;
+    const chapter = chaptersById.get(item.chapter_id);
+    const slug = categorySlug(
+      index.categories,
+      chapter?.project_category_id,
+      chapter?.project_category_slug,
+    );
+    hits.push({
+      id: item.id,
       kind: 'sor_item',
-      title: `${item.item_code} ${item.description}`,
-      subtitle: item.category_title || item.chapter_title,
-      href: `/sors/${item.category_slug}`,
+      title: `${item.item_number} ${item.title}`,
+      subtitle:
+        [item.chapter_number, item.chapter_title].filter(Boolean).join(' · ') ||
+        chapter?.project_category_name ||
+        'SOR item',
+      href:
+        slug && item.chapter_id
+          ? `/sors/${slug}/chapters/${item.chapter_id}/items/${item.id}`
+          : slug
+            ? `/sors/${slug}`
+            : '/sors',
       score,
     });
   }
