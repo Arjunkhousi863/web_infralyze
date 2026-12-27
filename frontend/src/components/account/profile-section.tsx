@@ -614,22 +614,16 @@ export function ProfileSection({
             </form>
 
             <div className="border-t border-line">
-              <CardHeader
-                title="Sign-in & security"
-                description="Keep your account secure."
+              <SecurityRow
+                icon={KeyRound}
+                title="Password"
+                description="Reset your password with a secure link sent to your email."
+                action={
+                  <Button variant="secondary" size="sm" onClick={() => setPasswordOpen(true)}>
+                    Change password
+                  </Button>
+                }
               />
-              <div className="divide-y divide-line">
-                <SecurityRow
-                  icon={KeyRound}
-                  title="Password"
-                  description="Reset your password with a secure link sent to your email."
-                  action={
-                    <Button variant="secondary" size="sm" onClick={() => setPasswordOpen(true)}>
-                      Change password
-                    </Button>
-                  }
-                />
-              </div>
             </div>
           </article>
         </div>

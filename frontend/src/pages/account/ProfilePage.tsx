@@ -1,4 +1,5 @@
 import { ProfileSection } from '@/components/account/profile-section';
+import { Container } from '@/components/layout/page';
 import { BookmarksPanel } from '@/components/workspace/bookmarks-panel';
 import { usePageTitle } from '@/hooks/use-page-title';
 
@@ -6,7 +7,7 @@ export function ProfilePage() {
   usePageTitle('Account settings');
   return (
     <div className="bg-surface">
-      <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+      <Container className="py-8 sm:py-10">
         <ProfileSection
           aside={
             <BookmarksPanel
@@ -16,7 +17,7 @@ export function ProfilePage() {
             />
           }
         />
-      </div>
+      </Container>
     </div>
   );
 }
