@@ -81,6 +81,7 @@ function normalizeRule(rule: PlanAccessRule): PlanAccessRule | null {
       return {
         resource_id,
         resource_type: match?.resource_type || '',
+        label: match?.label ?? null,
       };
     }),
     resource_ids: [...new Set(resourceIds)],
@@ -113,6 +114,8 @@ export function describeAccessRules(rules: PlanAccessRule[] | undefined): string
   return rules.map((rule) => {
     const label = sectionLabel(rule.section);
     if (rule.scope === 'section') return `${label}: whole section`;
+    const names = rule.items.map((item) => item.label?.trim()).filter(Boolean);
+    if (names.length) return `${label}: ${names.join(', ')}`;
     const count = rule.resource_ids?.length || rule.items.length;
     return `${label}: ${count} selected row${count === 1 ? '' : 's'}`;
   });
@@ -220,10 +223,8 @@ function groupSorOptions(rows: PlanAccessOption[]): PlanAccessPickerGroup[] {
   const itemGroups = new Map<string, PlanAccessPickerGroup>();
   for (const row of items) {
     const chapter = row.parent_id ? chapterById.get(row.parent_id) : undefined;
-    const categoryLabel = chapter?.parent_label || '';
-    const chapterLabel = row.parent_label || chapter?.label || 'Chapter items';
-    const key = row.parent_id || chapterLabel;
-    const label = categoryLabel ? `${categoryLabel} · ${chapterLabel}` : chapterLabel;
+    const label = row.parent_label || chapter?.label || 'Chapter items';
+    const key = row.parent_id || label;
     const group = itemGroups.get(key) ?? { key: `items-${key}`, label, rows: [] };
     group.rows.push(row);
     itemGroups.set(key, group);

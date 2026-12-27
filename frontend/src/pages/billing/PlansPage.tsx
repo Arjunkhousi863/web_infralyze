@@ -12,7 +12,6 @@ import {
   useBillingPlans,
   useMyBillingEntitlements,
   useMyBillingPayments,
-  usePlanAccessCatalog,
   useProjectCategories,
 } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
@@ -27,7 +26,7 @@ import {
   shouldSendToLogin,
 } from '@/lib/billing';
 import { cn } from '@/lib/cn';
-import { describePlanAccess, planAccessLines } from '@/lib/plan-access';
+import { planAccessLines } from '@/lib/plan-access';
 import { formatDateTime, fullName } from '@/lib/format';
 import { loadRazorpayCheckout, openRazorpayCheckout } from '@/lib/razorpay';
 import { billingService } from '@/services/billing.service';
@@ -59,7 +58,6 @@ export function PlansPage() {
   );
   const returnTo = searchParams.get('next') || '';
   const plansQuery = useBillingPlans(status !== 'loading', signedIn);
-  const accessCatalogQuery = usePlanAccessCatalog(status !== 'loading');
   const checkoutQuery = useBillingCheckoutConfig(status !== 'loading');
   const entitlementsQuery = useMyBillingEntitlements(signedIn);
   const paymentsQuery = useMyBillingPayments(signedIn);
@@ -90,13 +88,6 @@ export function PlansPage() {
 
   const entitlements = entitlementsQuery.data;
   const payments = paymentsQuery.data ?? [];
-  const accessByPlan = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const plan of accessCatalogQuery.data?.plans ?? []) {
-      map.set(plan.plan_id, describePlanAccess(plan));
-    }
-    return map;
-  }, [accessCatalogQuery.data]);
 
   useEffect(() => {
     void loadRazorpayCheckout().catch(() => {
@@ -115,7 +106,6 @@ export function PlansPage() {
       client.invalidateQueries({ queryKey: queryKeys.myBillingEntitlements }),
       client.invalidateQueries({ queryKey: queryKeys.myBillingPayments }),
       client.invalidateQueries({ queryKey: ['billing', 'viewer-access'] }),
-      client.invalidateQueries({ queryKey: queryKeys.planAccessCatalog }),
       planAccess.refresh(),
     ]);
     await client.fetchQuery({
@@ -372,7 +362,7 @@ export function PlansPage() {
                               <span className="font-semibold text-navy">{plan.unlocks_versions.join(', ')}</span>
                             </span>
                           </li>
-                          {planAccessLines(plan, accessByPlan.get(plan.id)).map((line) => (
+                          {planAccessLines(plan).map((line) => (
                             <li key={line} className="flex items-start gap-3">
                               <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
                                 <Check size={13} strokeWidth={3} />

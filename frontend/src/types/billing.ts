@@ -3,7 +3,6 @@ export type BillingPlan = {
   code: string;
   name: string;
   description?: string | null;
-  project_category_id?: string | null;
   unlocks_versions: number[];
   requires_version?: number | null;
   price_paise: number;
@@ -29,6 +28,7 @@ export type BillingPlanCreate = {
   currency?: string;
   duration_days: number;
   is_active?: boolean;
+  access_rules?: PlanAccessRuleInput[];
 };
 
 export type BillingPlanUpdate = {
@@ -139,6 +139,7 @@ export type PlanAccessRuleInput = {
 export type PlanAccessItem = {
   resource_id: string;
   resource_type: string;
+  label?: string | null;
 };
 
 export type PlanAccessRule = {
@@ -155,7 +156,6 @@ export type PlanAccessResponse = {
   plan_code?: string | null;
   plan_name?: string | null;
   unlocks_versions?: number[];
-  project_category_id?: string | null;
   rules: PlanAccessRule[];
 };
 

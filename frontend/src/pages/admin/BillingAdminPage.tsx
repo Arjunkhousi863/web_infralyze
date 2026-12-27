@@ -1,7 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PlanAccessEditor } from '@/components/admin/plan-access-editor';
+import {
+  PlanAccessFields,
+  accessDraftFromRules,
+  accessRulesFromDraft,
+  blankAccessDraft,
+  missingPartialSection,
+} from '@/components/admin/plan-access-editor';
+import { PLAN_ACCESS_SECTION_LABELS } from '@/lib/plan-access';
 import { Badge } from '@/components/ui/badge';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
@@ -23,7 +30,7 @@ import { getErrorMessage, getHttpStatus } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import { describePlanAccess, planAccessLines } from '@/lib/plan-access';
 import { billingService } from '@/services/billing.service';
-import type { BillingPlan, BillingPlanCreate, BillingPlanUpdate } from '@/types/billing';
+import type { BillingPlan, BillingPlanCreate, BillingPlanUpdate, PlanAccessSection } from '@/types/billing';
 
 type TabKey = 'overview' | 'plans' | 'payments' | 'entitlements';
 type PaymentFilter = 'all' | 'paid' | 'created' | 'failed' | 'refunded';
@@ -117,7 +124,8 @@ export function BillingAdminPage() {
   const [form, setForm] = useState<PlanForm>(blankForm());
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLoading, setEditLoading] = useState(false);
-  const [accessPlan, setAccessPlan] = useState<BillingPlan | null>(null);
+  const [accessOnly, setAccessOnly] = useState(false);
+  const [accessDraft, setAccessDraft] = useState(blankAccessDraft);
 
   const accessByPlan = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -147,11 +155,14 @@ export function BillingAdminPage() {
   function resetForm() {
     setForm(blankForm());
     setEditingId(null);
+    setAccessOnly(false);
+    setAccessDraft(blankAccessDraft());
   }
 
-  async function editPlan(plan: BillingPlan) {
+  async function editPlan(plan: BillingPlan, onlyAccess = false) {
     setTab('plans');
     setEditingId(plan.id);
+    setAccessOnly(onlyAccess || Boolean(plan.is_default) || plan.price_paise === 0);
     setEditLoading(true);
     try {
       const fresh = await billingService.adminGetPlan(plan.id);
@@ -165,8 +176,10 @@ export function BillingAdminPage() {
         duration_days: String(fresh.duration_days),
         is_active: fresh.is_active,
       });
+      setAccessDraft(accessDraftFromRules(fresh.access_rules));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
-      setEditingId(null);
+      resetForm();
       toast(getErrorMessage(error), 'error');
     } finally {
       setEditLoading(false);
@@ -175,6 +188,15 @@ export function BillingAdminPage() {
 
   const save = useMutation({
     mutationFn: async () => {
+      const accessRules = accessRulesFromDraft(accessDraft);
+      const missing = missingPartialSection(accessRules);
+      if (missing) {
+        throw new Error(`Select at least one ${PLAN_ACCESS_SECTION_LABELS[missing as PlanAccessSection]} row.`);
+      }
+      if (editingId && accessOnly) {
+        return billingService.adminSavePlanAccess(editingId, accessRules);
+      }
+
       const unlocks = parseVersions(form.unlocks_versions);
       if (form.unlocks_versions.trim() && !unlocks.length) {
         throw new Error('Unlocks versions must include at least one number >= 1');
@@ -189,18 +211,20 @@ export function BillingAdminPage() {
       if (requires != null && (!Number.isInteger(requires) || requires < 1)) {
         throw new Error('Requires version must be a whole number >= 1');
       }
-
       if (editingId) {
-        const input: BillingPlanUpdate = {
-          name: form.name.trim(),
-          description: form.description.trim() || null,
-          ...(unlocks.length ? { unlocks_versions: unlocks } : {}),
-          requires_version: requires,
-          price_paise: pricePaise,
-          duration_days: duration,
-          is_active: form.is_active,
-        };
-        return billingService.adminUpdatePlan(editingId, input);
+        if (!accessOnly) {
+          const input: BillingPlanUpdate = {
+            name: form.name.trim(),
+            description: form.description.trim() || null,
+            ...(unlocks.length ? { unlocks_versions: unlocks } : {}),
+            requires_version: requires,
+            price_paise: pricePaise,
+            duration_days: duration,
+            is_active: form.is_active,
+          };
+          await billingService.adminUpdatePlan(editingId, input);
+        }
+        return billingService.adminSavePlanAccess(editingId, accessRules);
       }
 
       const code = form.code.trim();
@@ -218,15 +242,15 @@ export function BillingAdminPage() {
         currency: 'INR',
         duration_days: duration,
         is_active: form.is_active,
+        access_rules: accessRules,
       };
       return billingService.adminCreatePlan(input);
     },
-    onSuccess: async (plan) => {
+    onSuccess: async () => {
       const wasEditing = Boolean(editingId);
       await refresh();
       resetForm();
-      toast(wasEditing ? 'Plan updated' : 'Plan created. Choose which content it unlocks.');
-      if (!wasEditing) setAccessPlan(plan);
+      toast(wasEditing ? 'Plan and access saved' : 'Plan created');
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -317,13 +341,13 @@ export function BillingAdminPage() {
 
       {tab === 'plans' ? (
         <>
-          {canManageBilling ? (
+          {canManageBilling || editingId ? (
           <section className="mt-6 rounded-2xl border border-line bg-white p-5">
             <h2 className="text-lg font-extrabold text-navy">
-              {editingId ? 'Edit paid plan' : 'Create paid plan'}
+              {editingId ? (accessOnly ? 'Plan access' : 'Edit paid plan') : 'Create paid plan'}
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Plans are global. After you save, choose which sections or rows the plan unlocks.
+              Plans are global. Choose which sections or rows this plan unlocks before you save.
             </p>
             {editLoading ? (
               <p className="mt-3 text-sm font-semibold text-muted">Loading plan…</p>
@@ -340,7 +364,7 @@ export function BillingAdminPage() {
                 <input
                   className={fieldClass}
                   value={form.code}
-                  disabled={!!editingId}
+                  disabled={!!editingId || accessOnly}
                   onChange={(event) => setForm({ ...form, code: event.target.value })}
                   placeholder="roads_v1_299"
                   required={!editingId}
@@ -351,9 +375,10 @@ export function BillingAdminPage() {
                 <input
                   className={fieldClass}
                   value={form.name}
+                  disabled={accessOnly}
                   onChange={(event) => setForm({ ...form, name: event.target.value })}
                   placeholder="Roads V1 — 30 Days"
-                  required
+                  required={!accessOnly}
                 />
               </label>
               <label className="text-sm font-semibold text-ink md:col-span-2">
@@ -361,6 +386,7 @@ export function BillingAdminPage() {
                 <textarea
                   className="mt-1 min-h-20 w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
                   value={form.description}
+                  disabled={accessOnly}
                   onChange={(event) => setForm({ ...form, description: event.target.value })}
                 />
               </label>
@@ -369,6 +395,7 @@ export function BillingAdminPage() {
                 <input
                   className={fieldClass}
                   value={form.unlocks_versions}
+                  disabled={accessOnly}
                   onChange={(event) => setForm({ ...form, unlocks_versions: event.target.value })}
                   placeholder="Leave blank for version 1"
                 />
@@ -378,6 +405,7 @@ export function BillingAdminPage() {
                 <input
                   className={fieldClass}
                   value={form.requires_version}
+                  disabled={accessOnly}
                   onChange={(event) => setForm({ ...form, requires_version: event.target.value })}
                   placeholder="Leave blank for base plan"
                 />
@@ -390,8 +418,9 @@ export function BillingAdminPage() {
                   min="1"
                   step="0.01"
                   value={form.price_inr}
+                  disabled={accessOnly}
                   onChange={(event) => setForm({ ...form, price_inr: event.target.value })}
-                  required
+                  required={!accessOnly}
                 />
               </label>
               <label className="text-sm font-semibold text-ink">
@@ -402,27 +431,36 @@ export function BillingAdminPage() {
                   min="1"
                   max="3650"
                   value={form.duration_days}
+                  disabled={accessOnly}
                   onChange={(event) => setForm({ ...form, duration_days: event.target.value })}
-                  required
+                  required={!accessOnly}
                 />
               </label>
               <label className="flex items-center gap-2 text-sm font-semibold text-ink md:col-span-2">
                 <input
                   type="checkbox"
                   checked={form.is_active}
+                  disabled={accessOnly}
                   onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
                 />
                 Active (visible for purchase when eligible)
               </label>
+              <PlanAccessFields
+                draft={accessDraft}
+                canManage={canManageBilling}
+                onChange={setAccessDraft}
+              />
               <div className="flex flex-wrap gap-2 md:col-span-2">
+                {canManageBilling ? (
                 <button
                   type="submit"
-                  disabled={save.isPending}
+                  disabled={save.isPending || editLoading}
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-navy px-4 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
                 >
                   {save.isPending ? <Spinner className="h-4 w-4" /> : null}
-                  {editingId ? 'Save plan' : 'Create plan'}
+                  {editingId ? (accessOnly ? 'Save access' : 'Save plan') : 'Create plan'}
                 </button>
+                ) : null}
                 {editingId ? (
                   <button
                     type="button"
@@ -512,7 +550,7 @@ export function BillingAdminPage() {
                                 <button
                                   type="button"
                                   className="rounded-md border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
-                                  onClick={() => setAccessPlan(plan)}
+                                  onClick={() => void editPlan(plan, true)}
                                 >
                                   Plan access
                                 </button>
@@ -743,18 +781,6 @@ export function BillingAdminPage() {
         </section>
       ) : null}
 
-      {accessPlan ? (
-        <PlanAccessEditor
-          planId={accessPlan.id}
-          planName={accessPlan.name}
-          canManage={canManageBilling}
-          onClose={() => setAccessPlan(null)}
-          onSaved={() => {
-            setAccessPlan(null);
-            void refresh();
-          }}
-        />
-      ) : null}
     </div>
   );
 }

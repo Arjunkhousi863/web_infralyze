@@ -182,6 +182,13 @@ export const billingService = {
       is_active: input.is_active,
     };
     if (input.unlocks_versions?.length) body.unlocks_versions = input.unlocks_versions;
+    if (input.access_rules) {
+      body.access_rules = input.access_rules.map((rule) =>
+        rule.scope === 'section'
+          ? ({ section: rule.section, scope: 'section' } as typeof rule)
+          : { section: rule.section, scope: 'partial', resource_ids: rule.resource_ids },
+      );
+    }
     const { data } = await authHttp.post<BillingPlan>('/api/v1/billing/admin/plans', body);
     return normalizeBillingPlan(data);
   },
