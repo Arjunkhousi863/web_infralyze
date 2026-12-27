@@ -1,0 +1,167 @@
+import axios from 'axios';
+import {
+  PLAN_ACCESS_SECTIONS,
+  type PlanAccessCatalog,
+  type PlanAccessResponse,
+  type PlanAccessRule,
+  type PlanAccessRuleInput,
+  type PlanAccessSection,
+  type PlanRequiredDetail,
+  type PlanRequiredPlan,
+  type UserAccessSummary,
+} from '@/types/billing';
+
+export const PLAN_ACCESS_SECTION_LABELS: Record<PlanAccessSection, string> = {
+  sors: 'SORs',
+  chapters: 'Chapters',
+  chapter_items: 'Chapter items',
+  circulars: 'Circulars',
+  tests: 'Tests',
+  labs: 'Labs',
+  acceptance_criteria: 'Acceptance criteria',
+};
+
+export function isPlanAccessSection(value: string): value is PlanAccessSection {
+  return (PLAN_ACCESS_SECTIONS as readonly string[]).includes(value);
+}
+
+export function sectionLabel(section: string): string {
+  return isPlanAccessSection(section) ? PLAN_ACCESS_SECTION_LABELS[section] : section;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : value == null ? '' : String(value);
+}
+
+function asStringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => asString(item).trim()).filter(Boolean);
+}
+
+export function normalizeViewerAccess(data: UserAccessSummary): UserAccessSummary {
+  return {
+    ...data,
+    owned_plan_ids: asStringList(data.owned_plan_ids),
+    unlocked_sections: asStringList(data.unlocked_sections),
+    locked_sections: asStringList(data.locked_sections),
+  };
+}
+
+export function normalizePlanAccess(data: PlanAccessResponse): PlanAccessResponse {
+  const rules = Array.isArray(data.rules) ? data.rules : [];
+  return {
+    ...data,
+    plan_id: asString(data.plan_id),
+    rules: rules
+      .map((rule) => normalizeRule(rule))
+      .filter((rule): rule is PlanAccessRule => Boolean(rule)),
+  };
+}
+
+function normalizeRule(rule: PlanAccessRule): PlanAccessRule | null {
+  if (!rule || !isPlanAccessSection(rule.section)) return null;
+  const items = Array.isArray(rule.items) ? rule.items : [];
+  const resourceIds = [
+    ...items.map((item) => asString(item.resource_id)),
+    ...asStringList(rule.resource_ids),
+  ].filter(Boolean);
+  return {
+    ...rule,
+    section: rule.section,
+    scope: rule.scope === 'partial' ? 'partial' : 'section',
+    items: resourceIds.map((resource_id) => {
+      const match = items.find((item) => item.resource_id === resource_id);
+      return {
+        resource_id,
+        resource_type: match?.resource_type || '',
+      };
+    }),
+    resource_ids: [...new Set(resourceIds)],
+  };
+}
+
+export function normalizePlanAccessCatalog(data: PlanAccessCatalog): PlanAccessCatalog {
+  return {
+    sections: asStringList(data.sections).length
+      ? asStringList(data.sections)
+      : [...PLAN_ACCESS_SECTIONS],
+    plans: Array.isArray(data.plans) ? data.plans.map((plan) => normalizePlanAccess(plan)) : [],
+  };
+}
+
+export function rulesToInput(rules: PlanAccessRule[]): PlanAccessRuleInput[] {
+  return rules.map((rule) => ({
+    section: rule.section,
+    scope: rule.scope,
+    resource_ids: rule.scope === 'partial' ? rule.resource_ids ?? rule.items.map((item) => item.resource_id) : [],
+  }));
+}
+
+export function describePlanAccess(plan: PlanAccessResponse | undefined): string[] {
+  if (!plan?.rules.length) return [];
+  return plan.rules.map((rule) => {
+    const label = sectionLabel(rule.section);
+    if (rule.scope === 'section') return `${label}: whole section`;
+    const count = rule.resource_ids?.length || rule.items.length;
+    return `${label}: ${count} selected`;
+  });
+}
+
+function planFromUnknown(value: unknown): PlanRequiredPlan | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = asString(record.id);
+  if (!id) return null;
+  const price = Number(record.price_inr);
+  return {
+    id,
+    name: asString(record.name) || 'Plan',
+    price_inr: Number.isFinite(price) ? price : 0,
+    code: asString(record.code) || null,
+  };
+}
+
+export function getPlanRequiredDetail(error: unknown): PlanRequiredDetail | null {
+  if (!axios.isAxiosError(error) || error.response?.status !== 403) return null;
+  const detail = error.response.data?.detail;
+  const record = asRecord(detail);
+  if (!record || record.code !== 'PLAN_REQUIRED') return null;
+  const plans = Array.isArray(record.plans)
+    ? record.plans.map(planFromUnknown).filter((plan): plan is PlanRequiredPlan => Boolean(plan))
+    : [];
+  return {
+    code: 'PLAN_REQUIRED',
+    message: asString(record.message) || 'Buy a plan to access this content.',
+    section: asString(record.section),
+    resource_id: asString(record.resource_id) || null,
+    login_required: Boolean(record.login_required),
+    plans,
+  };
+}
+
+export function plansQuery(plans: PlanRequiredPlan[], next: string): string {
+  const params = new URLSearchParams();
+  if (plans.length) params.set('plans', plans.map((plan) => plan.id).join(','));
+  if (next) params.set('next', next);
+  const query = params.toString();
+  return query ? `/plans?${query}` : '/plans';
+}
+
+export function navSectionForPath(pathname: string): PlanAccessSection | null {
+  if (pathname === '/labs' || pathname.startsWith('/labs/')) return 'labs';
+  if (pathname === '/circulars' || pathname.startsWith('/circulars/') || pathname.startsWith('/circular/')) {
+    return 'circulars';
+  }
+  if (pathname === '/sors' || pathname.startsWith('/sors/')) return 'sors';
+  if (pathname === '/acceptance-criteria' || pathname.startsWith('/acceptance-criteria/')) {
+    return 'acceptance_criteria';
+  }
+  if (pathname === '/tests' || pathname.startsWith('/tests/') || pathname.startsWith('/standard-materials')) {
+    return 'tests';
+  }
+  return null;
+}

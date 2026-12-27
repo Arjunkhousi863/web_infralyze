@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
@@ -9,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { queryKeys, useAcceptanceCriteria } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { criteriaPlainText, htmlToCriteriaText } from '@/lib/criteria-document';
@@ -36,8 +38,9 @@ function formatListDate(value?: string) {
 export function AcceptanceCriteriaPage() {
   usePageTitle('Acceptance Criteria');
   const { status } = useAuth();
-  const signedIn = status === 'authenticated';
   const { can, canAny, ready } = usePermissions();
+  const planAccess = usePlanAccess();
+  const listsReady = status !== 'loading';
   const canCreateCriteria = can(PERM.acceptanceCriteriaCreate);
   const canEditCriteria = can(PERM.acceptanceCriteriaEdit);
   const canDeleteCriteria = can(PERM.acceptanceCriteriaDelete);
@@ -45,7 +48,7 @@ export function AcceptanceCriteriaPage() {
   const canAccessCriteria = can(PERM.acceptanceCriteriaAccess) || admin;
   const toast = useToast();
   const client = useQueryClient();
-  const query = useAcceptanceCriteria(signedIn, admin);
+  const query = useAcceptanceCriteria(listsReady, admin);
   const [name, setName] = useState('');
   const [criteria, setCriteria] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -191,7 +194,7 @@ export function AcceptanceCriteriaPage() {
     );
   }
 
-  if (!signedIn || !canAccessCriteria) {
+  if (!canAccessCriteria) {
     return <Navigate to="/standard-materials" replace />;
   }
 
@@ -201,6 +204,11 @@ export function AcceptanceCriteriaPage() {
         title="Acceptance Criteria"
         subtitle="A shared library of acceptance criteria, posted by everyone in your organization."
       />
+      {planAccess.isSectionLocked('acceptance_criteria') ? (
+        <div className="mt-6">
+          <SectionLockNote section="acceptance_criteria" />
+        </div>
+      ) : null}
 
       {(canCreateCriteria || (editingId && canEditCriteria)) ? (
         <form

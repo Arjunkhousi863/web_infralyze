@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, Lock, Sparkles } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Container, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
 import { QueryState } from '@/components/ui/query-state';
@@ -12,9 +12,11 @@ import {
   useBillingPlans,
   useMyBillingEntitlements,
   useMyBillingPayments,
+  usePlanAccessCatalog,
   useProjectCategories,
 } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -25,6 +27,7 @@ import {
   shouldSendToLogin,
 } from '@/lib/billing';
 import { cn } from '@/lib/cn';
+import { describePlanAccess } from '@/lib/plan-access';
 import { formatDateTime, fullName } from '@/lib/format';
 import { loadRazorpayCheckout, openRazorpayCheckout } from '@/lib/razorpay';
 import { billingService } from '@/services/billing.service';
@@ -40,11 +43,23 @@ function planStatus(plan: BillingPlan): 'owned' | 'eligible' | 'locked' | 'inclu
 export function PlansPage() {
   usePageTitle('Pricing');
   const { user, status } = useAuth();
+  const planAccess = usePlanAccess();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const toast = useToast();
   const client = useQueryClient();
   const signedIn = status === 'authenticated';
+  const focusPlanIds = useMemo(
+    () =>
+      (searchParams.get('plans') || '')
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean),
+    [searchParams],
+  );
+  const returnTo = searchParams.get('next') || '';
   const plansQuery = useBillingPlans(null, status !== 'loading', signedIn);
+  const accessCatalogQuery = usePlanAccessCatalog(status !== 'loading');
   const checkoutQuery = useBillingCheckoutConfig(status !== 'loading');
   const entitlementsQuery = useMyBillingEntitlements(signedIn);
   const paymentsQuery = useMyBillingPayments(signedIn);
@@ -75,6 +90,13 @@ export function PlansPage() {
 
   const entitlements = entitlementsQuery.data;
   const payments = paymentsQuery.data ?? [];
+  const accessByPlan = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const plan of accessCatalogQuery.data?.plans ?? []) {
+      map.set(plan.plan_id, describePlanAccess(plan));
+    }
+    return map;
+  }, [accessCatalogQuery.data]);
 
   useEffect(() => {
     void loadRazorpayCheckout().catch(() => {
@@ -83,7 +105,8 @@ export function PlansPage() {
   }, []);
 
   function sendToLogin() {
-    navigate(`/login?next=${encodeURIComponent('/plans')}`);
+    const next = `/plans${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+    navigate(`/login?next=${encodeURIComponent(next)}`);
   }
 
   async function refreshAccess() {
@@ -91,6 +114,9 @@ export function PlansPage() {
       client.invalidateQueries({ queryKey: queryKeys.billingPlans() }),
       client.invalidateQueries({ queryKey: queryKeys.myBillingEntitlements }),
       client.invalidateQueries({ queryKey: queryKeys.myBillingPayments }),
+      client.invalidateQueries({ queryKey: ['billing', 'viewer-access'] }),
+      client.invalidateQueries({ queryKey: queryKeys.planAccessCatalog }),
+      planAccess.refresh(),
     ]);
     await client.fetchQuery({
       queryKey: queryKeys.myBillingEntitlements,
@@ -161,6 +187,7 @@ export function PlansPage() {
             await refreshAccess();
             toast('Payment verified. Your plan is now active.');
             setNotice(null);
+            if (returnTo.startsWith('/')) navigate(returnTo);
           } catch (error) {
             if (shouldSendToLogin(error)) {
               sendToLogin();
@@ -235,7 +262,7 @@ export function PlansPage() {
                   Log in to check eligibility and buy a plan.
                 </span>
                 <Link
-                  to={`/login?next=${encodeURIComponent('/plans')}`}
+                  to={`/login?next=${encodeURIComponent(`/plans${searchParams.toString() ? `?${searchParams.toString()}` : ''}`)}`}
                   className="inline-flex h-9 items-center justify-center rounded-lg bg-navy px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-dark"
                 >
                   Log in
@@ -277,6 +304,7 @@ export function PlansPage() {
                         key={plan.id}
                         className={cn(
                           'group relative flex flex-col overflow-hidden rounded-xl border bg-white p-6 shadow-[0_1px_3px_rgba(15,23,42,0.06)] transition duration-200 ease-out hover:-translate-y-1 sm:p-7',
+                          focusPlanIds.includes(plan.id) && 'ring-2 ring-brand ring-offset-2',
                           state === 'owned' || included
                             ? 'border-emerald-200 hover:border-emerald-400 hover:shadow-[0_14px_30px_-14px_rgba(5,150,105,0.35)]'
                             : plan.is_upgrade_plan
@@ -340,6 +368,14 @@ export function PlansPage() {
                               <span className="font-semibold text-navy">{plan.unlocks_versions.join(', ')}</span>
                             </span>
                           </li>
+                          {(accessByPlan.get(plan.id) ?? []).map((line) => (
+                            <li key={line} className="flex items-start gap-3">
+                              <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
+                                <Check size={13} strokeWidth={3} />
+                              </span>
+                              <span>{line}</span>
+                            </li>
+                          ))}
                           {plan.requires_version != null ? (
                             <li className="flex items-start gap-3">
                               <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-amber-50 text-amber-600 ring-1 ring-amber-100">

@@ -168,6 +168,10 @@ const sections: Array<{
 
 let cache: { key: string; at: number; promise: Promise<SiteIndex> } | null = null;
 
+export function clearSearchCache() {
+  cache = null;
+}
+
 function normalize(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
 }
@@ -304,7 +308,7 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       subtitle: options.signedIn
         ? [lab.lab_type, lab.address].filter(Boolean).join(' · ') || 'Testing lab'
         : lab.lab_type || 'Testing lab',
-      href: options.signedIn ? `/labs/${lab.id}` : '/labs',
+      href: `/labs/${lab.id}`,
       score,
     });
   }
@@ -318,9 +322,7 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       kind: 'material',
       title: material.name,
       subtitle: 'Construction material',
-      href: options.signedIn
-        ? `/standard-materials/${material.id}`
-        : `/standard-materials?q=${encodeURIComponent(material.name)}`,
+      href: `/standard-materials/${material.id}`,
       score,
     });
   }
@@ -354,9 +356,7 @@ export async function searchSite(query: string, options: SearchOptions): Promise
     });
   }
 
-  const circulars = options.signedIn
-    ? await settled(circularsService.list(options.admin), [])
-    : [];
+  const circulars = await settled(circularsService.list(options.admin), []);
   for (const circular of circulars) {
     const score = scoreText(
       q,

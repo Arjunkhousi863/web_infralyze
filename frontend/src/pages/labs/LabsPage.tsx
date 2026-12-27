@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { LabFilters } from '@/components/labs/lab-filters';
 import { PageShell, PageTitle } from '@/components/layout/page';
 import { LabPreviewCard, LabPreviewSkeleton } from '@/components/labs/lab-preview-card';
 import { QueryState } from '@/components/ui/query-state';
 import { useLabs } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
-import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { PERM } from '@/lib/permissions';
 import { PermissionDenied } from '@/components/auth/permission-gate';
+import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { labSearchBlob } from '@/lib/lab';
 import type { LabType } from '@/types/content';
 
@@ -22,7 +22,7 @@ export function LabsPage() {
   const { can, catalogHas, ready } = usePermissions();
   const signedIn = status === 'authenticated';
   const canBrowseLabs = !ready || !catalogHas(PERM.labsView) || can(PERM.labsView);
-  const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
+  const planAccess = usePlanAccess();
   const [params] = useSearchParams();
   const qParam = params.get('q') ?? '';
   const [search, setSearch] = useState(qParam);
@@ -31,7 +31,7 @@ export function LabsPage() {
     setSearch(qParam);
   }, [qParam]);
   const [labType, setLabType] = useState<'all' | LabType>('all');
-  const query = useLabs();
+  const query = useLabs(status !== 'loading');
   const filtered = Boolean(search.trim()) || labType !== 'all';
 
   const labs = useMemo(() => {
@@ -59,9 +59,7 @@ export function LabsPage() {
   }
 
   function openLab(labId: string) {
-    const href = `/labs/${labId}`;
-    if (!requireLogin(href)) return;
-    navigate(href);
+    navigate(`/labs/${labId}`);
   }
 
   if (!canBrowseLabs) {
@@ -79,7 +77,7 @@ export function LabsPage() {
         subtitle={
           signedIn
             ? 'Testing laboratories. Open a card to see contact details.'
-            : 'Testing laboratories. Login to view full lab details.'
+            : 'Testing laboratories. Open a card to see the details available to you.'
         }
         actions={
           query.data ? (
@@ -93,6 +91,12 @@ export function LabsPage() {
           ) : null
         }
       />
+
+      {planAccess.isSectionLocked('labs') ? (
+        <div className="mt-6">
+          <SectionLockNote section="labs" />
+        </div>
+      ) : null}
 
       <div className="mt-6">
         <LabFilters
@@ -131,7 +135,6 @@ export function LabsPage() {
                   <LabPreviewCard
                     key={lab.id}
                     lab={lab}
-                    locked={!signedIn}
                     onView={() => openLab(lab.id)}
                   />
                 ))}
@@ -160,7 +163,6 @@ export function LabsPage() {
           </QueryState>
         )}
       </div>
-      <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
     </PageShell>
   );
 }

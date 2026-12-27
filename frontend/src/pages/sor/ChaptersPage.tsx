@@ -1,11 +1,13 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { Breadcrumbs, Container, PageHeader } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useChapters, useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { CHAPTER_WRITE_PERMS, PERM } from '@/lib/permissions';
 
@@ -14,6 +16,7 @@ export function ChaptersPage() {
   const navigate = useNavigate();
   const { status } = useAuth();
   const { can, canAny } = usePermissions();
+  const planAccess = usePlanAccess();
   const canManageChapters = canAny(CHAPTER_WRITE_PERMS);
   const showDescription = can(PERM.chaptersSeeDescription);
   const categories = useProjectCategories();
@@ -51,6 +54,9 @@ export function ChaptersPage() {
       />
       <Container className="py-8">
         <Breadcrumbs items={[{ label: 'Home', to: '/' }, { label: title }]} />
+        {planAccess.isSectionLocked('chapters') || planAccess.isSectionLocked('sors') ? (
+          <SectionLockNote section={planAccess.isSectionLocked('sors') ? 'sors' : 'chapters'} />
+        ) : null}
 
         {status === 'loading' || categories.isLoading || !category ? (
           <p className="text-sm font-semibold text-muted">Loading chapters…</p>

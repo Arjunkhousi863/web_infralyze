@@ -112,6 +112,8 @@ export const queryKeys = {
   billingCheckoutConfig: ['billing', 'checkout-config'] as const,
   myBillingEntitlements: ['billing', 'me', 'entitlements'] as const,
   myBillingPayments: ['billing', 'me', 'payments'] as const,
+  planAccessCatalog: ['billing', 'access'] as const,
+  adminPlanAccessCatalog: ['admin', 'billing', 'access'] as const,
   analyticsDashboard: ['admin', 'analytics', 'dashboard'] as const,
   analyticsContent: ['admin', 'analytics', 'content'] as const,
   analyticsUserActivity: (days: number) =>
@@ -192,10 +194,11 @@ export function useCode(slug: string) {
   });
 }
 
-export function useLabs() {
+export function useLabs(enabled = true) {
   return useQuery({
     queryKey: queryKeys.labs,
     queryFn: () => labsService.listPublic(),
+    enabled,
   });
 }
 
@@ -389,6 +392,24 @@ export function useBillingCheckoutConfig(enabled = true) {
     queryKey: queryKeys.billingCheckoutConfig,
     queryFn: () => billingService.checkoutConfig(),
     enabled,
+  });
+}
+
+export function usePlanAccessCatalog(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.planAccessCatalog,
+    queryFn: () => billingService.planAccessCatalog(),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useAdminPlanAccessCatalog(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminPlanAccessCatalog,
+    queryFn: () => billingService.adminAccessCatalog(),
+    enabled,
+    retry: false,
   });
 }
 

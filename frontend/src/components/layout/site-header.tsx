@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleCheck,
   ClipboardCheck,
+  Lock,
   LogOut,
   Menu,
   Shield,
@@ -21,6 +22,7 @@ import { navItems, type NavGroupItem, type NavLinkItem, type NavMenuItem } from 
 import { useProjectCategories } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { cn } from '@/lib/cn';
 import { fullName, initials } from '@/lib/format';
 import { ADMIN_DESK_PERMS, PERM } from '@/lib/permissions';
@@ -60,6 +62,7 @@ function libraryNav(canTests: boolean, canLabs: boolean): Array<NavLinkItem | Na
 export function SiteHeader() {
   const { user, status, logout } = useAuth();
   const { can, canAny, allPermissions, catalogHas, ready } = usePermissions();
+  const planAccess = usePlanAccess();
   const navigate = useNavigate();
   const location = useLocation();
   const projectCategories = useProjectCategories();
@@ -81,6 +84,20 @@ export function SiteHeader() {
   const canLabs = !ready || !catalogHas(PERM.labsView) || can(PERM.labsView);
   const canOpenAdmin = allPermissions || canAny(ADMIN_DESK_PERMS);
   const primaryNav = libraryNav(canTests, canLabs);
+
+  function sectionLocked(label: string, to: string) {
+    if (!planAccess.ready) return false;
+    if (label === 'SORs' || to.startsWith('/sors')) {
+      return ['sors', 'chapters', 'chapter_items'].some((section) => planAccess.isSectionLocked(section));
+    }
+    if (to.startsWith('/circulars')) return planAccess.isSectionLocked('circulars');
+    if (to.startsWith('/labs')) return planAccess.isSectionLocked('labs');
+    if (to.startsWith('/acceptance-criteria')) return planAccess.isSectionLocked('acceptance_criteria');
+    if (label === 'Tests' || to.startsWith('/tests') || to.startsWith('/standard-materials')) {
+      return planAccess.isSectionLocked('tests');
+    }
+    return false;
+  }
 
   useEffect(() => {
     setMobileOpen(false);
@@ -121,6 +138,7 @@ export function SiteHeader() {
                       onClick={() => setTestsOpen((open) => !open)}
                     >
                       {item.label}
+                      {sectionLocked(item.label, item.to) ? <Lock size={13} aria-label="Plan required" /> : null}
                       <ChevronDown
                         size={15}
                         className={cn('transition-transform', testsOpen && 'rotate-180')}
@@ -195,6 +213,7 @@ export function SiteHeader() {
                       }
                     >
                       {item.label}
+                      {sectionLocked(item.label, item.to) ? <Lock size={13} aria-label="Plan required" /> : null}
                       <ChevronDown
                         size={15}
                         className={cn('transition-transform', sorOpen && 'rotate-180')}
@@ -286,6 +305,7 @@ export function SiteHeader() {
                     className={({ isActive }) => navItemClass(isActive)}
                   >
                     {item.label}
+                    {sectionLocked(item.label, item.to) ? <Lock size={13} aria-label="Plan required" /> : null}
                   </NavLink>
                 )}
               </Fragment>
@@ -393,7 +413,10 @@ export function SiteHeader() {
                           to={child.to}
                           className="mt-1 block rounded-md px-3 py-2 text-sm font-semibold text-ink hover:bg-surface hover:text-brand"
                         >
-                          {child.label}
+                          <span className="inline-flex items-center gap-1">
+                            {child.label}
+                            {sectionLocked(child.label, child.to) ? <Lock size={12} aria-label="Plan required" /> : null}
+                          </span>
                           <span className="mt-0.5 block text-xs font-medium text-muted">
                             {child.description}
                           </span>
@@ -402,8 +425,9 @@ export function SiteHeader() {
                     </div>
                   ) : 'children' in item && item.children ? (
                     <div key={item.label} className="py-1">
-                      <p className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                      <p className="inline-flex items-center gap-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">
                         {item.label}
+                        {sectionLocked(item.label, item.to) ? <Lock size={12} aria-label="Plan required" /> : null}
                       </p>
                       {sorChildren.length ? (
                         sorChildren.map((child) =>
@@ -440,12 +464,13 @@ export function SiteHeader() {
                       end={item.to === '/'}
                       className={({ isActive }) =>
                         cn(
-                          'rounded-md px-3 py-2 text-sm font-semibold',
+                          'inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-semibold',
                           isActive ? 'bg-blue-50 text-brand' : 'text-ink hover:bg-surface hover:text-brand',
                         )
                       }
                     >
                       {item.label}
+                      {sectionLocked(item.label, item.to) ? <Lock size={13} aria-label="Plan required" /> : null}
                     </NavLink>
                   )}
                 </Fragment>

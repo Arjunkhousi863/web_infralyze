@@ -1,12 +1,12 @@
 import { ChevronRight, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
+import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { PageTitle } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useStandardMaterials } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
-import { useLoginRequired } from '@/hooks/use-login-required';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 
 function sortedMaterials<T extends { sort_order?: number; name: string }>(items: T[]): T[] {
@@ -27,7 +27,7 @@ export function StandardMaterialsPage() {
   }, [qParam]);
   const { status } = useAuth();
   const signedIn = status === 'authenticated';
-  const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
+  const planAccess = usePlanAccess();
   const query = useStandardMaterials(status !== 'loading', signedIn);
 
   const materials = useMemo(() => {
@@ -38,9 +38,7 @@ export function StandardMaterialsPage() {
   }, [query.data, search]);
 
   function openMaterial(id: string) {
-    const href = `/standard-materials/${id}`;
-    if (!requireLogin(href)) return;
-    navigate(href);
+    navigate(`/standard-materials/${id}`);
   }
 
   return (
@@ -59,6 +57,12 @@ export function StandardMaterialsPage() {
           ) : null
         }
       />
+
+      {planAccess.isSectionLocked('tests') ? (
+        <div className="mt-6">
+          <SectionLockNote section="tests" />
+        </div>
+      ) : null}
 
       <label className="relative mt-6 block max-w-md">
         <Search
@@ -114,7 +118,6 @@ export function StandardMaterialsPage() {
           )}
         </QueryState>
       </div>
-      <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
     </div>
   );
 }

@@ -2,23 +2,25 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, FileText, Filter, Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
+import { PlanAccessGate, SectionLockNote } from '@/components/billing/plan-access-gate';
 import { PageShell, PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { Spinner } from '@/components/ui/spinner';
 import { useCircularLookups } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
-import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { htmlToCriteriaText, criteriaPlainText } from '@/lib/criteria-document';
 import { lockBodyScroll } from '@/lib/lock-body-scroll';
 import { getErrorMessage } from '@/lib/errors';
+import { getPlanRequiredDetail } from '@/lib/plan-access';
 import { CIRCULAR_WRITE_PERMS, PERM } from '@/lib/permissions';
 import { writeSuccessMessage } from '@/lib/writes';
 import { cachedCirculars, circularsService, downloadCircular } from '@/services/circulars.service';
+import type { PlanRequiredDetail } from '@/types/billing';
 import type { CircularRecord } from '@/types/content';
 
 const fieldClass =
@@ -58,15 +60,15 @@ function isCircularDate(value: string) {
 export function CircularsPage() {
   usePageTitle('Circulars');
   const { status } = useAuth();
-  const signedIn = status === 'authenticated';
   const { can, canAny } = usePermissions();
+  const planAccess = usePlanAccess();
   const canCreateCirculars = can(PERM.circularsCreate);
   const canEditCirculars = can(PERM.circularsEdit);
   const canDeleteCirculars = can(PERM.circularsDelete);
   const canSeeUploader = can(PERM.circularsSeeUploader);
   const admin = canAny(CIRCULAR_WRITE_PERMS);
-  const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
   const toast = useToast();
+  const [planRequired, setPlanRequired] = useState<PlanRequiredDetail | null>(null);
   const client = useQueryClient();
   const [params, setParams] = useSearchParams();
   const lookups = useCircularLookups(admin);
@@ -250,14 +252,20 @@ export function CircularsPage() {
   }, [records, search, categoryFilter, issuerFilter, newestFirst]);
 
   async function openCircular(item: CircularRecord) {
-    if (!requireLogin(`/circulars?id=${encodeURIComponent(item.id)}`)) return;
+    setPlanRequired(null);
     setViewing(item);
     setViewLoading(true);
     try {
       const fresh = await circularsService.get(item.id, admin);
       setViewing(fresh);
     } catch (error) {
-      toast(getErrorMessage(error), 'error');
+      const locked = getPlanRequiredDetail(error);
+      if (locked) {
+        setViewing(null);
+        setPlanRequired(locked);
+      } else {
+        toast(getErrorMessage(error), 'error');
+      }
     } finally {
       setViewLoading(false);
     }
@@ -272,14 +280,10 @@ export function CircularsPage() {
     const item = records.find((row) => row.id === openId);
     if (!item) return;
     openedId.current = openId;
-    if (!signedIn) {
-      requireLogin(`/circulars?id=${encodeURIComponent(openId)}`);
-      return;
-    }
     void openCircular(item);
     // Open a circular once when the page is reached with ?id=.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openId, records, signedIn, status]);
+  }, [openId, records, status]);
 
   useEffect(() => {
     if (!viewing) return;
@@ -314,17 +318,18 @@ export function CircularsPage() {
   }
 
   async function download(item: CircularRecord) {
-    if (!requireLogin(`/circulars?id=${encodeURIComponent(item.id)}`)) return;
+    setPlanRequired(null);
     try {
       const fresh = item.download_url || item.file_url ? item : await circularsService.get(item.id, admin);
       await downloadCircular(fresh);
     } catch (error) {
-      toast(getErrorMessage(error), 'error');
+      const locked = getPlanRequiredDetail(error);
+      if (locked) setPlanRequired(locked);
+      else toast(getErrorMessage(error), 'error');
     }
   }
 
   function viewPdf(item: CircularRecord) {
-    if (!requireLogin(`/circulars/view/${item.id}`)) return;
     window.open(`/circulars/view/${item.id}`, '_blank', 'noopener,noreferrer');
   }
 
@@ -350,6 +355,12 @@ export function CircularsPage() {
         title="Circulars"
         subtitle="Departmental circulars for civil engineering teams."
       />
+      {planRequired ? <PlanAccessGate detail={planRequired} /> : null}
+      {planAccess.isSectionLocked('circulars') ? (
+        <div className="mt-6">
+          <SectionLockNote section="circulars" />
+        </div>
+      ) : null}
 
       {(canCreateCirculars || (editingId && canEditCirculars)) ? (
         <form
@@ -771,7 +782,6 @@ export function CircularsPage() {
           </div>
         </div>
       ) : null}
-      <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
     </PageShell>
   );
 }

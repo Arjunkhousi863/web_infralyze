@@ -112,6 +112,72 @@ export type UserAccessSummary = {
   has_full_admin_access: boolean;
   active_versions_by_category: Record<string, number[]>;
   entitlements: BillingEntitlement[];
+  owned_plan_ids?: string[];
+  unlocked_sections?: string[];
+  locked_sections?: string[];
+};
+
+export const PLAN_ACCESS_SECTIONS = [
+  'sors',
+  'chapters',
+  'chapter_items',
+  'circulars',
+  'tests',
+  'labs',
+  'acceptance_criteria',
+] as const;
+
+export type PlanAccessSection = (typeof PLAN_ACCESS_SECTIONS)[number];
+export type PlanAccessScope = 'section' | 'partial';
+
+export type PlanAccessRuleInput = {
+  section: PlanAccessSection;
+  scope: PlanAccessScope;
+  resource_ids: string[];
+};
+
+export type PlanAccessItem = {
+  resource_id: string;
+  resource_type: string;
+};
+
+export type PlanAccessRule = {
+  id?: string;
+  plan_id?: string;
+  section: PlanAccessSection;
+  scope: PlanAccessScope;
+  items: PlanAccessItem[];
+  resource_ids?: string[];
+};
+
+export type PlanAccessResponse = {
+  plan_id: string;
+  plan_code?: string | null;
+  plan_name?: string | null;
+  unlocks_versions?: number[];
+  project_category_id?: string | null;
+  rules: PlanAccessRule[];
+};
+
+export type PlanAccessCatalog = {
+  sections: string[];
+  plans: PlanAccessResponse[];
+};
+
+export type PlanRequiredPlan = {
+  id: string;
+  name: string;
+  price_inr: number;
+  code?: string | null;
+};
+
+export type PlanRequiredDetail = {
+  code: 'PLAN_REQUIRED';
+  message: string;
+  section: string;
+  resource_id?: string | null;
+  login_required: boolean;
+  plans: PlanRequiredPlan[];
 };
 
 export type PaymentStatus = 'created' | 'paid' | 'failed' | 'refunded' | string;

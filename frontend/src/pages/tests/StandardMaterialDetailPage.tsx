@@ -1,16 +1,15 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { Breadcrumbs, PageTitle } from '@/components/layout/page';
 import { MaterialTestsView } from '@/components/tests/material-tests-view';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
 import { useAcceptanceCriteria, useMaterialTests, useStandardMaterials } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
-import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { usePermissions } from '@/hooks/use-permissions';
+import { isUnauthorized } from '@/lib/errors';
+import { getPlanRequiredDetail } from '@/lib/plan-access';
 import { ACCEPTANCE_WRITE_PERMS, TEST_WRITE_PERMS } from '@/lib/permissions';
 
 export function StandardMaterialDetailPage() {
@@ -19,17 +18,13 @@ export function StandardMaterialDetailPage() {
   const signedIn = status === 'authenticated';
   const { canAny } = usePermissions();
   const admin = canAny([...TEST_WRITE_PERMS, ...ACCEPTANCE_WRITE_PERMS]);
-  const { loginOpen, loginNext, closeLogin, openLogin } = useLoginRequired();
-  const materials = useStandardMaterials(status !== 'loading', signedIn);
+  const listsReady = status !== 'loading';
+  const materials = useStandardMaterials(listsReady, signedIn);
   const material = materials.data?.find((item) => item.id === materialId);
-  const tests = useMaterialTests(signedIn, materialId);
-  const criteria = useAcceptanceCriteria(signedIn, admin);
+  const tests = useMaterialTests(listsReady, materialId);
+  const criteria = useAcceptanceCriteria(signedIn || admin, admin);
   const materialHref = `/standard-materials/${materialId}`;
   usePageTitle(material?.name ?? 'Construction material');
-
-  useEffect(() => {
-    if (status === 'anonymous') openLogin(materialHref);
-  }, [status, materialHref, openLogin]);
 
   if (status === 'loading') {
     return (
@@ -38,31 +33,6 @@ export function StandardMaterialDetailPage() {
           <Spinner />
           Loading material
         </span>
-      </div>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <div className="site-container py-10">
-        <h1 className="text-2xl font-bold tracking-tight text-navy">Log in to continue</h1>
-        <p className="mt-2 text-sm text-muted">
-          Material tests are available after you sign in. Log in or create an account to view them.
-        </p>
-        <button
-          type="button"
-          className="mt-4 text-sm font-semibold text-brand hover:underline"
-          onClick={() => openLogin(materialHref)}
-        >
-          Log in to view this material
-        </button>
-        <Link
-          to="/standard-materials"
-          className="mt-4 ml-4 inline-block text-sm font-semibold text-brand"
-        >
-          Back to construction materials
-        </Link>
-        <LoginRequiredDialog open={loginOpen} next={loginNext || materialHref} onClose={closeLogin} />
       </div>
     );
   }
@@ -96,6 +66,20 @@ export function StandardMaterialDetailPage() {
                 subtitle="Quality-control tests for this material."
               />
               <div className="mt-6">
+                {!signedIn && tests.isError && isUnauthorized(tests.error) && !getPlanRequiredDetail(tests.error) ? (
+                  <div className="rounded-2xl border border-line bg-white px-5 py-8 text-center">
+                    <h2 className="text-lg font-bold text-navy">Log in to see these tests</h2>
+                    <p className="mt-2 text-sm text-muted">
+                      Sign in to open the tests for this material.
+                    </p>
+                    <Link
+                      to={`/login?next=${encodeURIComponent(materialHref)}`}
+                      className="mt-4 inline-block text-sm font-semibold text-brand hover:underline"
+                    >
+                      Log in to continue
+                    </Link>
+                  </div>
+                ) : (
                 <QueryState
                   isLoading={tests.isLoading}
                   isError={tests.isError}
@@ -109,14 +93,21 @@ export function StandardMaterialDetailPage() {
                     admin={admin}
                   />
                 </QueryState>
+                )}
               </div>
             </>
           ) : (
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-navy">Material not found</h1>
               <p className="mt-2 text-sm text-muted">
-                This construction material is not in the current list.
+                This construction material is not in the list, or it is no longer available.
               </p>
+              <Link
+                to="/standard-materials"
+                className="mt-4 inline-block text-sm font-semibold text-brand hover:underline"
+              >
+                Back to construction materials
+              </Link>
             </div>
           )}
         </QueryState>

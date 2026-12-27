@@ -1,4 +1,10 @@
 import { authHttp } from '@/lib/http';
+import axios from 'axios';
+import {
+  normalizePlanAccess,
+  normalizePlanAccessCatalog,
+  normalizeViewerAccess,
+} from '@/lib/plan-access';
 import type {
   AdminBillingSummary,
   AdminEntitlement,
@@ -15,6 +21,9 @@ import type {
   CreateOrderResponse,
   PaymentFailedRequest,
   PaymentFailedResponse,
+  PlanAccessCatalog,
+  PlanAccessResponse,
+  PlanAccessRuleInput,
   UserAccessSummary,
   UserPayment,
   VerifyPaymentRequest,
@@ -24,6 +33,24 @@ import type {
 function asArray<T>(data: T[] | T | null | undefined): T[] {
   if (Array.isArray(data)) return data;
   return data ? [data] : [];
+}
+
+function missing(error: unknown): boolean {
+  return axios.isAxiosError(error) && error.response?.status === 404;
+}
+
+async function getFirst<T>(paths: string[]): Promise<T> {
+  let lastError: unknown;
+  for (const path of paths) {
+    try {
+      const { data } = await authHttp.get<T>(path);
+      return data;
+    } catch (error) {
+      lastError = error;
+      if (!missing(error)) throw error;
+    }
+  }
+  throw lastError;
 }
 
 export const billingService = {
@@ -52,6 +79,29 @@ export const billingService = {
       input,
     );
     return data;
+  },
+
+  async adminAccessCatalog(): Promise<PlanAccessCatalog> {
+    const data = await getFirst<PlanAccessCatalog>(['/api/v1/billing/admin/access']);
+    return normalizePlanAccessCatalog(data);
+  },
+
+  async adminPlanAccess(planId: string): Promise<PlanAccessResponse> {
+    const { data } = await authHttp.get<PlanAccessResponse>(
+      `/api/v1/billing/admin/plans/${planId}/access`,
+    );
+    return normalizePlanAccess(data);
+  },
+
+  async adminSavePlanAccess(
+    planId: string,
+    rules: PlanAccessRuleInput[],
+  ): Promise<PlanAccessResponse> {
+    const { data } = await authHttp.put<PlanAccessResponse>(
+      `/api/v1/billing/admin/plans/${planId}/access`,
+      { rules },
+    );
+    return normalizePlanAccess(data);
   },
 
   async adminDeletePlan(planId: string): Promise<BillingPlanDeleteResponse> {
@@ -145,6 +195,30 @@ export const billingService = {
   async myEntitlements(): Promise<UserAccessSummary> {
     const { data } = await authHttp.get<UserAccessSummary>('/api/v1/user/billing/me/entitlements');
     return data;
+  },
+
+  async guestAccess(): Promise<UserAccessSummary> {
+    const data = await getFirst<UserAccessSummary>([
+      '/api/v1/billing/guest/access',
+      '/api/v1/user/billing/guest/access',
+    ]);
+    return normalizeViewerAccess(data);
+  },
+
+  async myAccess(): Promise<UserAccessSummary> {
+    const data = await getFirst<UserAccessSummary>([
+      '/api/v1/billing/me/access',
+      '/api/v1/user/billing/me/access',
+    ]);
+    return normalizeViewerAccess(data);
+  },
+
+  async planAccessCatalog(): Promise<PlanAccessCatalog> {
+    const data = await getFirst<PlanAccessCatalog>([
+      '/api/v1/billing/access',
+      '/api/v1/user/billing/access',
+    ]);
+    return normalizePlanAccessCatalog(data);
   },
 
   async myPayments(): Promise<UserPayment[]> {

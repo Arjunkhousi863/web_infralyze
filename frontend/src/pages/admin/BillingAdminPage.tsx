@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PlanAccessEditor } from '@/components/admin/plan-access-editor';
 import { Badge } from '@/components/ui/badge';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
@@ -9,6 +10,8 @@ import {
   useAdminBillingPayments,
   useAdminBillingPlans,
   useAdminBillingSummary,
+  queryKeys,
+  useAdminPlanAccessCatalog,
   useAdminProjectCategories,
 } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
@@ -19,6 +22,7 @@ import { formatInrAmount, formatInrFromPaise, paymentStatusTone } from '@/lib/bi
 import { cn } from '@/lib/cn';
 import { getErrorMessage, getHttpStatus } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
+import { describePlanAccess } from '@/lib/plan-access';
 import { billingService } from '@/services/billing.service';
 import type { BillingPlan, BillingPlanCreate, BillingPlanUpdate } from '@/types/billing';
 
@@ -113,8 +117,10 @@ export function BillingAdminPage() {
   const entitlementsQuery = useAdminBillingEntitlements({ active_only: activeOnly });
   const allEntitlementsQuery = useAdminBillingEntitlements({});
   const categoriesQuery = useAdminProjectCategories();
+  const accessCatalogQuery = useAdminPlanAccessCatalog(tab === 'plans');
   const [form, setForm] = useState<PlanForm>(blankForm());
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [accessPlan, setAccessPlan] = useState<BillingPlan | null>(null);
 
   const categoryName = useMemo(() => {
     const map = new Map<string, string>();
@@ -123,6 +129,14 @@ export function BillingAdminPage() {
     }
     return map;
   }, [categoriesQuery.data]);
+
+  const accessByPlan = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const plan of accessCatalogQuery.data?.plans ?? []) {
+      map.set(plan.plan_id, describePlanAccess(plan));
+    }
+    return map;
+  }, [accessCatalogQuery.data]);
 
   const purchasedPlanIds = useMemo(() => {
     const ids = new Set<string>();
@@ -136,6 +150,7 @@ export function BillingAdminPage() {
   async function refresh() {
     await Promise.all([
       client.invalidateQueries({ queryKey: ['admin', 'billing'] }),
+      client.invalidateQueries({ queryKey: queryKeys.adminPlanAccessCatalog }),
       client.invalidateQueries({ queryKey: ['billing', 'plans'] }),
     ]);
   }
@@ -489,6 +504,13 @@ export function BillingAdminPage() {
                               {plan.requires_version != null ? (
                                 <p className="text-xs text-muted">Requires v{plan.requires_version}</p>
                               ) : null}
+                              {(accessByPlan.get(plan.id) ?? []).length ? (
+                                <p className="mt-1 text-xs text-muted">
+                                  {accessByPlan.get(plan.id)?.join(' · ')}
+                                </p>
+                              ) : (
+                                <p className="mt-1 text-xs text-muted">No section gating</p>
+                              )}
                             </td>
                             <td className="px-4 py-3 font-semibold text-ink">
                               {formatInrFromPaise(plan.price_paise, plan.currency)}
@@ -501,6 +523,13 @@ export function BillingAdminPage() {
                             </td>
                             <td className="px-4 py-3">
                               <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  className="rounded-md border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
+                                  onClick={() => setAccessPlan(plan)}
+                                >
+                                  Plan access
+                                </button>
                                 {lockedDefault ? (
                                   <span className="text-xs font-semibold text-muted">
                                     Included for every user
@@ -726,6 +755,19 @@ export function BillingAdminPage() {
             )}
           </QueryState>
         </section>
+      ) : null}
+
+      {accessPlan ? (
+        <PlanAccessEditor
+          planId={accessPlan.id}
+          planName={accessPlan.name}
+          canManage={canManageBilling}
+          onClose={() => setAccessPlan(null)}
+          onSaved={() => {
+            setAccessPlan(null);
+            void refresh();
+          }}
+        />
       ) : null}
     </div>
   );

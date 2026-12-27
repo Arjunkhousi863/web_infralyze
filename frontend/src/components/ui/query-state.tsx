@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import { PlanAccessGate } from '@/components/billing/plan-access-gate';
 import { Button } from '@/components/ui/button';
 import { getErrorMessage } from '@/lib/errors';
+import { getPlanRequiredDetail } from '@/lib/plan-access';
 import { Spinner } from '@/components/ui/spinner';
 
 export function QueryState({
@@ -24,6 +26,8 @@ export function QueryState({
     );
   }
   if (isError) {
+    const planRequired = getPlanRequiredDetail(error);
+    if (planRequired) return <PlanAccessGate detail={planRequired} onRetry={onRetry} />;
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <h2 className="text-lg font-bold text-navy">This page could not load</h2>

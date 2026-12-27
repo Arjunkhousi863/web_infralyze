@@ -28,6 +28,14 @@ export function getErrorMessage(error: unknown): string {
     return 'Those details were rejected, or the session has expired.';
   if (error.response.status === 403) {
     const code = permissionErrorCode(detail);
+    if (code === 'PLAN_REQUIRED') {
+      const message = detail && typeof detail === 'object' && 'message' in detail
+        ? (detail as { message?: unknown }).message
+        : '';
+      return typeof message === 'string' && message.trim()
+        ? message
+        : 'Buy a plan to access this content.';
+    }
     if (code === 'PERMISSION_DENIED') return "You don't have permission for this action";
     if (code === 'REVIEW_REQUIRED') {
       return 'This screen needs the Bypass review permission for your role.';

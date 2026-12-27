@@ -2,12 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Filter, Pencil, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
 import { Spinner } from '@/components/ui/spinner';
 import { queryKeys, useMasterTests, useTestLookups } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
@@ -48,8 +50,9 @@ function idsForNames(options: Array<{ id: string; name: string }>, names: string
 export function MasterTestsPage() {
   usePageTitle('Master Tests');
   const { status } = useAuth();
-  const signedIn = status === 'authenticated';
   const { can, canAny, ready } = usePermissions();
+  const planAccess = usePlanAccess();
+  const listsReady = status !== 'loading';
   const canCreateTests = can(PERM.testsCreate);
   const canEditTests = can(PERM.testsEdit);
   const canDeleteTests = can(PERM.testsDelete);
@@ -57,8 +60,8 @@ export function MasterTestsPage() {
   const canAccessTests = can(PERM.testsAccess) || admin;
   const toast = useToast();
   const client = useQueryClient();
-  const tests = useMasterTests(signedIn, admin);
-  const lookups = useTestLookups(signedIn);
+  const tests = useMasterTests(listsReady, admin);
+  const lookups = useTestLookups(listsReady);
 
   const types = sorted(lookups.data?.types ?? []);
   const materials = sorted(lookups.data?.materials ?? []);
@@ -209,7 +212,7 @@ export function MasterTestsPage() {
     );
   }
 
-  if (!signedIn || !canAccessTests) {
+  if (!canAccessTests) {
     return <Navigate to="/standard-materials" replace />;
   }
 
@@ -219,6 +222,11 @@ export function MasterTestsPage() {
         title="Master Tests"
         subtitle="Lab and field tests shared with everyone in your organization."
       />
+      {planAccess.isSectionLocked('tests') ? (
+        <div className="mt-6">
+          <SectionLockNote section="tests" />
+        </div>
+      ) : null}
 
       {(canCreateTests || (editingId && canEditTests)) ? (
         <form

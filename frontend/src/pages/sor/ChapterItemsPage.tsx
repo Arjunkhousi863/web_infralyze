@@ -3,6 +3,7 @@ import { Copy, Eye, Filter, FlaskConical, GripVertical, Pencil, Search, Trash2 }
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
+import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { Breadcrumbs, Container } from '@/components/layout/page';
 import { SorPager } from '@/components/sor/sor-pager';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
@@ -17,6 +18,7 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/cn';
@@ -71,6 +73,7 @@ export function ChapterItemsPage() {
   const canDeleteItems = can(PERM.chapterItemsDelete) || canManageItems;
   const canManageDetails = canAny(CHAPTER_ITEM_DETAIL_WRITE_PERMS);
   const admin = canAny(CHAPTER_ITEM_WRITE_PERMS);
+  const planAccess = usePlanAccess();
   const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
   const toast = useToast();
   const client = useQueryClient();
@@ -98,7 +101,6 @@ export function ChapterItemsPage() {
 
   function openItem(item: ChapterItem) {
     const href = `/sors/${slug}/chapters/${chapterId}/items/${item.id}`;
-    if (!requireLogin(href)) return;
     navigate(href);
   }
 
@@ -310,6 +312,9 @@ export function ChapterItemsPage() {
       >
         {chapter.data ? (
           <>
+            {planAccess.isSectionLocked('chapter_items') ? (
+              <SectionLockNote section="chapter_items" />
+            ) : null}
             <div className="mt-2 flex flex-wrap items-center gap-3">
               <span className="inline-flex rounded-full bg-navy px-3 py-1 text-xs font-bold text-white">
                 {chapterNumber}

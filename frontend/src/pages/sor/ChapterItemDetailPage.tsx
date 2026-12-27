@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
 import { Breadcrumbs, Container } from '@/components/layout/page';
 import { SorPager } from '@/components/sor/sor-pager';
 import {
@@ -28,7 +27,6 @@ import {
 } from '@/hooks/queries';
 import { useAuth } from '@/hooks/use-auth';
 import { usePermissions } from '@/hooks/use-permissions';
-import { useLoginRequired } from '@/hooks/use-login-required';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
@@ -57,24 +55,22 @@ export function ChapterItemDetailPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { status } = useAuth();
-  const signedIn = status === 'authenticated';
   const { can, canAny } = usePermissions();
   const canEditDetails = can(PERM.chapterItemDetailsEdit) || can(PERM.chapterItemDetailsCreate);
   const canDeleteItem = can(PERM.chapterItemsDelete);
   const admin = canAny(CHAPTER_ITEM_DETAIL_WRITE_PERMS) || canDeleteItem;
-  const { loginOpen, loginNext, closeLogin, openLogin } = useLoginRequired();
   const toast = useToast();
   const client = useQueryClient();
   const categories = useProjectCategories();
   const category = categories.data?.find((item) => item.slug === slug);
-  const ready = signedIn;
+  const ready = status !== 'loading';
   const chapter = useChapter(ready && Boolean(chapterId), admin, chapterId);
   const itemQuery = useChapterItem(ready && Boolean(itemId), admin, itemId);
   const items = useChapterItems(ready && Boolean(chapterId), admin, chapterId);
   const testsGrouped = useChapterItemTestsGrouped(ready && Boolean(itemId), admin, itemId);
   const masterTests = useMasterTests(admin, true);
   const lookups = useTestLookups(admin);
-  const criteria = useAcceptanceCriteria(signedIn, admin);
+  const criteria = useAcceptanceCriteria(status === 'authenticated' || admin, admin);
   const [editing, setEditing] = useState(params.get('edit') === '1' && admin);
   const [scope, setScope] = useState('');
   const [tips, setTips] = useState('');
@@ -200,12 +196,6 @@ export function ChapterItemDetailPage() {
 
   const categoryName = category?.name ?? chapter.data?.project_category_name ?? 'SOR';
   const chapterTitle = chapter.data?.title ?? item?.chapter_title ?? 'Chapter';
-  const itemHref = `/sors/${slug}/chapters/${chapterId}/items/${itemId}`;
-
-  useEffect(() => {
-    if (status === 'anonymous') openLogin(itemHref);
-  }, [status, itemHref, openLogin]);
-
   if (status === 'loading') {
     return (
       <div className="grid min-h-[50vh] place-items-center text-sm font-semibold text-muted">
@@ -214,29 +204,6 @@ export function ChapterItemDetailPage() {
           Loading item
         </span>
       </div>
-    );
-  }
-
-  if (!signedIn) {
-    return (
-      <Container wide className="py-10">
-        <h1 className="text-xl font-extrabold text-navy">Log in to continue</h1>
-        <p className="mt-2 text-sm text-muted">
-          This item is available after you sign in. Log in or create an account to view it.
-        </p>
-        <button
-          type="button"
-          className="mt-4 text-sm font-semibold text-brand hover:underline"
-          onClick={() => openLogin(itemHref)}
-        >
-          Log in to view this item
-        </button>
-        <LoginRequiredDialog
-          open={loginOpen}
-          next={loginNext || itemHref}
-          onClose={closeLogin}
-        />
-      </Container>
     );
   }
 
@@ -354,8 +321,7 @@ export function ChapterItemDetailPage() {
                         ? [item.construction_operation]
                         : []
                   }
-                  detailsLocked={!signedIn}
-                  loginHref={`/login?next=${encodeURIComponent(`/sors/${slug}/chapters/${chapterId}/items/${itemId}`)}`}
+                  detailsLocked={false}
                   criteria={criteria.data ?? []}
                   admin={admin}
                 />

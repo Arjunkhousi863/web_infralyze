@@ -43,6 +43,19 @@ const optionalAuthPaths = [
   '/api/v1/user/circular-issuers',
   '/api/v1/user/billing/plans',
   '/api/v1/user/billing/checkout-config',
+  '/api/v1/billing/guest/access',
+  '/api/v1/user/billing/guest/access',
+  '/api/v1/billing/access',
+  '/api/v1/user/billing/access',
+  '/api/v1/labs',
+  '/api/v1/user/tests',
+  '/api/v1/user/acceptance-criteria',
+  '/api/v1/user/material-tests',
+  '/api/v1/user/test-types',
+  '/api/v1/user/test-materials',
+  '/api/v1/user/test-on',
+  '/api/v1/user/construction-operations',
+  '/api/v1/public/test-materials',
   '/api/v1/role-permissions',
 ];
 
@@ -165,6 +178,15 @@ function installRefresh(client: AxiosInstance): void {
       // Account deletion must never trigger a token refresh.
       if (isAccountDeleteRequest(config)) {
         endSession('expired');
+        return Promise.reject(error);
+      }
+
+      const hadSession = Boolean(
+        config.headers?.Authorization || authStorage.getAccessToken() || authStorage.getRefreshToken(),
+      );
+      if (!hadSession) {
+        const fallback = await retryWithoutAuth(client, config);
+        if (fallback) return fallback;
         return Promise.reject(error);
       }
 
