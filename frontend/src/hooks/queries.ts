@@ -97,8 +97,7 @@ export const queryKeys = {
       params.limit ?? 100,
       params.offset ?? 0,
     ] as const,
-  adminBillingPlans: (projectCategoryId = '') =>
-    ['admin', 'billing', 'plans', projectCategoryId] as const,
+  adminBillingPlans: ['admin', 'billing', 'plans'] as const,
   adminBillingSummary: ['admin', 'billing', 'summary'] as const,
   adminBillingPayments: (status = '', userId = '', planId = '') =>
     ['admin', 'billing', 'payments', status, userId, planId] as const,
@@ -107,8 +106,7 @@ export const queryKeys = {
   adminBillingEntitlements: (activeOnly = false, userId = '', planId = '') =>
     ['admin', 'billing', 'entitlements', activeOnly ? 'active' : 'all', userId, planId] as const,
   adminUserBilling: (userId: string) => ['admin', 'billing', 'user', userId] as const,
-  billingPlans: (projectCategoryId = '') =>
-    ['billing', 'plans', projectCategoryId] as const,
+  billingPlans: ['billing', 'plans'] as const,
   billingCheckoutConfig: ['billing', 'checkout-config'] as const,
   myBillingEntitlements: ['billing', 'me', 'entitlements'] as const,
   myBillingPayments: ['billing', 'me', 'payments'] as const,
@@ -357,24 +355,18 @@ export function useChangeRequests(params: ChangeRequestListParams = {}, enabled 
   });
 }
 
-export function useAdminBillingPlans(projectCategoryId?: string | null, enabled = true) {
-  const categoryId = projectCategoryId || '';
+export function useAdminBillingPlans(enabled = true) {
   return useQuery({
-    queryKey: queryKeys.adminBillingPlans(categoryId),
-    queryFn: () => billingService.adminListPlans(categoryId || null),
+    queryKey: queryKeys.adminBillingPlans,
+    queryFn: () => billingService.adminListPlans(),
     enabled,
   });
 }
 
-export function useBillingPlans(
-  projectCategoryId?: string | null,
-  enabled = true,
-  signedIn = true,
-) {
-  const categoryId = projectCategoryId || '';
+export function useBillingPlans(enabled = true, signedIn = true) {
   return useQuery({
-    queryKey: [...queryKeys.billingPlans(categoryId), signedIn ? 'user' : 'guest'],
-    queryFn: () => billingService.listPlans(categoryId || null),
+    queryKey: [...queryKeys.billingPlans, signedIn ? 'user' : 'guest'],
+    queryFn: () => billingService.listPlans(),
     enabled,
   });
 }

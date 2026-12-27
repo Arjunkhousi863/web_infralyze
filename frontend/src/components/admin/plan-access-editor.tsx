@@ -3,42 +3,35 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
 import { getErrorMessage } from '@/lib/errors';
-import { PLAN_ACCESS_SECTION_LABELS, rulesToInput } from '@/lib/plan-access';
-import { chapterItemsService } from '@/services/chapter-items.service';
-import { chaptersService } from '@/services/chapters.service';
-import { circularsService } from '@/services/circulars.service';
-import { labsService } from '@/services/labs.service';
-import { projectCategoriesService } from '@/services/project-categories.service';
-import { testsService } from '@/services/tests.service';
+import {
+  PLAN_ACCESS_SECTION_LABELS,
+  groupPlanAccessOptions,
+  rulesToInput,
+} from '@/lib/plan-access';
 import { billingService } from '@/services/billing.service';
 import {
   PLAN_ACCESS_SECTIONS,
+  type PlanAccessOption,
   type PlanAccessRule,
-  type PlanAccessScope,
   type PlanAccessSection,
 } from '@/types/billing';
 
-type DraftRule = {
-  enabled: boolean;
-  scope: PlanAccessScope;
-  resource_ids: string[];
-};
+type GateMode = 'none' | 'section' | 'partial';
 
-type PickerRow = {
-  id: string;
-  label: string;
-  group: string;
+type DraftRule = {
+  mode: GateMode;
+  resource_ids: string[];
 };
 
 function blankDraft(): Record<PlanAccessSection, DraftRule> {
   return {
-    sors: { enabled: false, scope: 'section', resource_ids: [] },
-    chapters: { enabled: false, scope: 'section', resource_ids: [] },
-    chapter_items: { enabled: false, scope: 'section', resource_ids: [] },
-    circulars: { enabled: false, scope: 'section', resource_ids: [] },
-    tests: { enabled: false, scope: 'section', resource_ids: [] },
-    labs: { enabled: false, scope: 'section', resource_ids: [] },
-    acceptance_criteria: { enabled: false, scope: 'section', resource_ids: [] },
+    sors: { mode: 'none', resource_ids: [] },
+    chapters: { mode: 'none', resource_ids: [] },
+    chapter_items: { mode: 'none', resource_ids: [] },
+    circulars: { mode: 'none', resource_ids: [] },
+    tests: { mode: 'none', resource_ids: [] },
+    labs: { mode: 'none', resource_ids: [] },
+    acceptance_criteria: { mode: 'none', resource_ids: [] },
   };
 }
 
@@ -46,12 +39,23 @@ function draftFromRules(rules: PlanAccessRule[]): Record<PlanAccessSection, Draf
   const draft = blankDraft();
   for (const rule of rules) {
     draft[rule.section] = {
-      enabled: true,
-      scope: rule.scope,
+      mode: rule.scope,
       resource_ids: rule.resource_ids ?? rule.items.map((item) => item.resource_id),
     };
   }
   return draft;
+}
+
+function blankRows(): Record<PlanAccessSection, PlanAccessOption[]> {
+  return {
+    sors: [],
+    chapters: [],
+    chapter_items: [],
+    circulars: [],
+    tests: [],
+    labs: [],
+    acceptance_criteria: [],
+  };
 }
 
 export function PlanAccessEditor({
@@ -72,15 +76,7 @@ export function PlanAccessEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState(blankDraft);
-  const [rows, setRows] = useState<Record<PlanAccessSection, PickerRow[]>>({
-    sors: [],
-    chapters: [],
-    chapter_items: [],
-    circulars: [],
-    tests: [],
-    labs: [],
-    acceptance_criteria: [],
-  });
+  const [rows, setRows] = useState(blankRows);
   const [search, setSearch] = useState<Partial<Record<PlanAccessSection, string>>>({});
 
   useEffect(() => {
@@ -89,67 +85,21 @@ export function PlanAccessEditor({
       setLoading(true);
       setError(null);
       try {
-        const [access, categories, chapters, items, circulars, tests, labs, criteria] =
-          await Promise.all([
-            billingService.adminPlanAccess(planId),
-            projectCategoriesService.listAdmin(),
-            chaptersService.list(true),
-            chapterItemsService.list(true),
-            circularsService.list(true),
-            testsService.listTests(true),
-            labsService.listAdmin(),
-            testsService.listCriteria(true),
-          ]);
+        const [plan, options] = await Promise.all([
+          billingService.adminGetPlan(planId),
+          billingService.adminAccessOptions(),
+        ]);
         if (cancelled) return;
-        setDraft(draftFromRules(access.rules));
+        const rules = plan.access_rules ?? [];
+        setDraft(draftFromRules(rules));
         setRows({
-          sors: [
-            ...categories.map((item) => ({
-              id: item.id,
-              label: item.name,
-              group: 'Project category',
-            })),
-            ...chapters.map((item) => ({
-              id: item.id,
-              label: `${item.chapter_number} ${item.title}`,
-              group: item.project_category_name || 'Chapter',
-            })),
-            ...items.map((item) => ({
-              id: item.id,
-              label: `${item.item_number} ${item.title}`,
-              group: item.chapter_title || 'Chapter item',
-            })),
-          ],
-          chapters: chapters.map((item) => ({
-            id: item.id,
-            label: `${item.chapter_number} ${item.title}`,
-            group: item.project_category_name || 'Chapter',
-          })),
-          chapter_items: items.map((item) => ({
-            id: item.id,
-            label: `${item.item_number} ${item.title}`,
-            group: item.chapter_title || 'Chapter item',
-          })),
-          circulars: circulars.map((item) => ({
-            id: item.id,
-            label: item.title,
-            group: item.category || 'Circular',
-          })),
-          tests: tests.map((item) => ({
-            id: item.id,
-            label: item.name,
-            group: item.test_type || 'Test',
-          })),
-          labs: labs.map((item) => ({
-            id: item.id,
-            label: item.name,
-            group: item.lab_type || 'Lab',
-          })),
-          acceptance_criteria: criteria.map((item) => ({
-            id: item.id,
-            label: item.name,
-            group: 'Acceptance criteria',
-          })),
+          sors: options.options.sors ?? [],
+          chapters: options.options.chapters ?? [],
+          chapter_items: options.options.chapter_items ?? [],
+          circulars: options.options.circulars ?? [],
+          tests: options.options.tests ?? [],
+          labs: options.options.labs ?? [],
+          acceptance_criteria: options.options.acceptance_criteria ?? [],
         });
       } catch (caught) {
         if (!cancelled) setError(getErrorMessage(caught));
@@ -164,7 +114,7 @@ export function PlanAccessEditor({
   }, [planId]);
 
   const enabledCount = useMemo(
-    () => PLAN_ACCESS_SECTIONS.filter((section) => draft[section].enabled).length,
+    () => PLAN_ACCESS_SECTIONS.filter((section) => draft[section].mode !== 'none').length,
     [draft],
   );
 
@@ -189,13 +139,13 @@ export function PlanAccessEditor({
       : rulesToInput(
           PLAN_ACCESS_SECTIONS.flatMap((section) => {
             const rule = draft[section];
-            if (!rule.enabled) return [];
+            if (rule.mode === 'none') return [];
             return [
               {
                 section,
-                scope: rule.scope,
+                scope: rule.mode,
                 items: [],
-                resource_ids: rule.scope === 'partial' ? rule.resource_ids : [],
+                resource_ids: rule.mode === 'partial' ? rule.resource_ids : [],
               },
             ];
           }),
@@ -231,8 +181,9 @@ export function PlanAccessEditor({
             Plan access
           </h2>
           <p className="mt-1 text-sm text-muted">
-            {planName}. One rule per section. Whole section unlocks every row. Selected rows unlock
-            only those items. Clearing access removes gating for this plan.
+            {planName}. Plans are global. For each section choose no gate, the whole section, or
+            selected rows. SOR rows can be a project category, chapter, or chapter item. Clearing
+            access removes gating for this plan.
           </p>
         </div>
 
@@ -248,47 +199,46 @@ export function PlanAccessEditor({
               {PLAN_ACCESS_SECTIONS.map((section) => {
                 const rule = draft[section];
                 const needle = (search[section] ?? '').trim().toLowerCase();
-                const visible = rows[section].filter((row) =>
-                  `${row.label} ${row.group}`.toLowerCase().includes(needle),
-                );
+                const groups = groupPlanAccessOptions(section, rows[section])
+                  .map((group) => ({
+                    ...group,
+                    rows: group.rows.filter((row) =>
+                      `${row.label} ${row.parent_label ?? ''} ${group.label}`
+                        .toLowerCase()
+                        .includes(needle),
+                    ),
+                  }))
+                  .filter((group) => group.rows.length);
                 return (
                   <section key={section} className="rounded-xl border border-line p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <label className="flex items-center gap-2 text-sm font-bold text-navy">
-                        <input
-                          type="checkbox"
-                          checked={rule.enabled}
+                    <p className="text-sm font-bold text-navy">{PLAN_ACCESS_SECTION_LABELS[section]}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {(
+                        [
+                          ['none', 'No gate'],
+                          ['section', 'Whole section'],
+                          ['partial', 'Selected rows'],
+                        ] as const
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
                           disabled={!canManage}
-                          onChange={(event) => update(section, { enabled: event.target.checked })}
-                        />
-                        {PLAN_ACCESS_SECTION_LABELS[section]}
-                      </label>
-                      {rule.enabled ? (
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            disabled={!canManage}
-                            className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                              rule.scope === 'section' ? 'bg-navy text-white' : 'border border-line'
-                            }`}
-                            onClick={() => update(section, { scope: 'section', resource_ids: [] })}
-                          >
-                            Whole section
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!canManage}
-                            className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                              rule.scope === 'partial' ? 'bg-navy text-white' : 'border border-line'
-                            }`}
-                            onClick={() => update(section, { scope: 'partial' })}
-                          >
-                            Selected rows
-                          </button>
-                        </div>
-                      ) : null}
+                          className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
+                            rule.mode === mode ? 'bg-navy text-white' : 'border border-line'
+                          }`}
+                          onClick={() =>
+                            update(section, {
+                              mode,
+                              resource_ids: mode === 'partial' ? rule.resource_ids : [],
+                            })
+                          }
+                        >
+                          {label}
+                        </button>
+                      ))}
                     </div>
-                    {rule.enabled && rule.scope === 'partial' ? (
+                    {rule.mode === 'partial' ? (
                       <div className="mt-3">
                         <input
                           value={search[section] ?? ''}
@@ -305,25 +255,38 @@ export function PlanAccessEditor({
                         <p className="mt-2 text-xs font-semibold text-muted">
                           {rule.resource_ids.length} selected
                         </p>
-                        <div className="mt-2 max-h-48 overflow-y-auto rounded-md border border-line">
-                          {visible.length ? (
-                            visible.map((row) => (
-                              <label
-                                key={`${section}-${row.id}`}
-                                className="flex cursor-pointer items-start gap-2 border-b border-line px-3 py-2 text-sm last:border-b-0 hover:bg-slate-50"
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="mt-0.5"
-                                  checked={rule.resource_ids.includes(row.id)}
-                                  disabled={!canManage}
-                                  onChange={() => toggleId(section, row.id)}
-                                />
-                                <span>
-                                  <span className="font-semibold text-ink">{row.label}</span>
-                                  <span className="mt-0.5 block text-xs text-muted">{row.group}</span>
-                                </span>
-                              </label>
+                        <div className="mt-2 max-h-56 overflow-y-auto rounded-md border border-line">
+                          {groups.length ? (
+                            groups.map((group) => (
+                              <div key={`${section}-${group.key}`}>
+                                {group.label ? (
+                                  <p className="sticky top-0 bg-slate-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+                                    {group.label}
+                                  </p>
+                                ) : null}
+                                {group.rows.map((row) => (
+                                  <label
+                                    key={`${section}-${row.id}`}
+                                    className="flex cursor-pointer items-start gap-2 border-b border-line px-3 py-2 text-sm last:border-b-0 hover:bg-slate-50"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      className="mt-0.5"
+                                      checked={rule.resource_ids.includes(row.id)}
+                                      disabled={!canManage}
+                                      onChange={() => toggleId(section, row.id)}
+                                    />
+                                    <span>
+                                      <span className="font-semibold text-ink">{row.label}</span>
+                                      {row.resource_type ? (
+                                        <span className="mt-0.5 block text-xs text-muted">
+                                          {row.resource_type.replaceAll('_', ' ')}
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                  </label>
+                                ))}
+                              </div>
                             ))
                           ) : (
                             <p className="px-3 py-4 text-sm text-muted">No matching rows.</p>
@@ -342,7 +305,12 @@ export function PlanAccessEditor({
           <p className="text-xs font-semibold text-muted">{enabledCount} section rules</p>
           <div className="flex flex-wrap gap-2">
             {canManage ? (
-              <Button variant="secondary" size="sm" disabled={saving || loading} onClick={() => void save(true)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={saving || loading}
+                onClick={() => void save(true)}
+              >
                 Clear gating
               </Button>
             ) : null}

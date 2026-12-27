@@ -27,7 +27,7 @@ import {
   shouldSendToLogin,
 } from '@/lib/billing';
 import { cn } from '@/lib/cn';
-import { describePlanAccess } from '@/lib/plan-access';
+import { describePlanAccess, planAccessLines } from '@/lib/plan-access';
 import { formatDateTime, fullName } from '@/lib/format';
 import { loadRazorpayCheckout, openRazorpayCheckout } from '@/lib/razorpay';
 import { billingService } from '@/services/billing.service';
@@ -58,7 +58,7 @@ export function PlansPage() {
     [searchParams],
   );
   const returnTo = searchParams.get('next') || '';
-  const plansQuery = useBillingPlans(null, status !== 'loading', signedIn);
+  const plansQuery = useBillingPlans(status !== 'loading', signedIn);
   const accessCatalogQuery = usePlanAccessCatalog(status !== 'loading');
   const checkoutQuery = useBillingCheckoutConfig(status !== 'loading');
   const entitlementsQuery = useMyBillingEntitlements(signedIn);
@@ -111,7 +111,7 @@ export function PlansPage() {
 
   async function refreshAccess() {
     await Promise.all([
-      client.invalidateQueries({ queryKey: queryKeys.billingPlans() }),
+      client.invalidateQueries({ queryKey: queryKeys.billingPlans }),
       client.invalidateQueries({ queryKey: queryKeys.myBillingEntitlements }),
       client.invalidateQueries({ queryKey: queryKeys.myBillingPayments }),
       client.invalidateQueries({ queryKey: ['billing', 'viewer-access'] }),
@@ -119,9 +119,15 @@ export function PlansPage() {
       planAccess.refresh(),
     ]);
     await client.fetchQuery({
-      queryKey: queryKeys.myBillingEntitlements,
-      queryFn: () => billingService.myEntitlements(),
+      queryKey: ['billing', 'viewer-access', signedIn ? 'user' : 'guest'],
+      queryFn: () => (signedIn ? billingService.myAccess() : billingService.guestAccess()),
     });
+    if (signedIn) {
+      await client.fetchQuery({
+        queryKey: queryKeys.myBillingEntitlements,
+        queryFn: () => billingService.myEntitlements(),
+      });
+    }
   }
 
   async function recordFailed(orderId: string, reason: string) {
@@ -148,8 +154,8 @@ export function PlansPage() {
     if (plan.user_eligible === false) {
       setNotice(
         plan.requires_version != null
-          ? `This upgrade is locked until version ${plan.requires_version} is active.`
-          : 'This upgrade is locked until the required version is active.',
+          ? `This plan is locked until version ${plan.requires_version} is active.`
+          : 'This plan is not available for your account yet.',
       );
       return;
     }
@@ -243,7 +249,7 @@ export function PlansPage() {
     <div>
       <PageHeader
         title="Pricing"
-        subtitle="Unlock SOR version access for a fixed period. Pick a plan, pay securely with Razorpay, and start using the library."
+        subtitle="Plans unlock versions and selected library content for a fixed period. Pay securely with Razorpay, then return to the page you opened."
       />
 
       <Container className="py-8 sm:py-10">
@@ -339,9 +345,7 @@ export function PlansPage() {
 
                         <h2 className="mt-4 text-lg font-bold tracking-tight text-navy">{plan.name}</h2>
                         <p className="mt-1 text-sm font-medium text-muted">
-                          {plan.project_category_id
-                            ? categoryName.get(plan.project_category_id) || 'Category plan'
-                            : 'Global / shared content'}
+                          Available across the library
                         </p>
                         {plan.description?.trim() ? (
                           <p className="mt-3 text-sm leading-6 text-ink/80">{plan.description.trim()}</p>
@@ -368,7 +372,7 @@ export function PlansPage() {
                               <span className="font-semibold text-navy">{plan.unlocks_versions.join(', ')}</span>
                             </span>
                           </li>
-                          {(accessByPlan.get(plan.id) ?? []).map((line) => (
+                          {planAccessLines(plan, accessByPlan.get(plan.id)).map((line) => (
                             <li key={line} className="flex items-start gap-3">
                               <span className="mt-px grid h-5 w-5 shrink-0 place-items-center rounded-md bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100">
                                 <Check size={13} strokeWidth={3} />
@@ -419,7 +423,9 @@ export function PlansPage() {
                               disabled
                               className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-slate-50 px-3 text-center text-sm font-semibold text-muted ring-1 ring-inset ring-slate-200"
                             >
-                              Locked until version {plan.requires_version ?? 'required'} is active
+                              {plan.requires_version != null
+                                ? `Locked until version ${plan.requires_version} is active`
+                                : 'Not available for this account'}
                             </button>
                           ) : (
                             <button

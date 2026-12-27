@@ -32,8 +32,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const permissions = useMemo(() => {
     if (!authReady) return [];
     if (signedIn) return meQuery.data?.permissions ?? [];
-    return publicQuery.data?.grants.guest ?? [];
-  }, [authReady, meQuery.data?.permissions, publicQuery.data?.grants.guest, signedIn]);
+    const granted = publicQuery.data?.grants.guest ?? [];
+    const guestAllowed = (publicQuery.data?.permissions ?? [])
+      .filter((item) => item.guest_allowed)
+      .map((item) => item.permission);
+    return [...new Set([...granted, ...guestAllowed])];
+  }, [authReady, meQuery.data?.permissions, publicQuery.data, signedIn]);
 
   const allPermissions = Boolean(signedIn && meQuery.data?.all_permissions);
   const role = signedIn ? (meQuery.data?.role ?? '') : 'guest';

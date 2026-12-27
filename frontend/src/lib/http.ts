@@ -41,6 +41,7 @@ const optionalAuthPaths = [
   '/api/v1/user/circulars',
   '/api/v1/user/circular-categories',
   '/api/v1/user/circular-issuers',
+  '/api/v1/billing/plans',
   '/api/v1/user/billing/plans',
   '/api/v1/user/billing/checkout-config',
   '/api/v1/billing/guest/access',

@@ -274,16 +274,36 @@ export function CircularsPage() {
   useEffect(() => {
     if (!openId) {
       openedId.current = null;
+      setPlanRequired(null);
       return;
     }
-    if (status === 'loading' || !records.length || openedId.current === openId) return;
+    if (status === 'loading' || listLoading || openedId.current === openId) return;
     const item = records.find((row) => row.id === openId);
-    if (!item) return;
     openedId.current = openId;
-    void openCircular(item);
-    // Open a circular once when the page is reached with ?id=.
+    if (item) {
+      void openCircular(item);
+      return;
+    }
+    setViewing(null);
+    setViewLoading(true);
+    void circularsService
+      .get(openId, admin)
+      .then((fresh) => {
+        setPlanRequired(null);
+        setViewing(fresh);
+      })
+      .catch((error: unknown) => {
+        const locked = getPlanRequiredDetail(error);
+        if (locked) {
+          setPlanRequired(locked);
+          return;
+        }
+        toast(getErrorMessage(error), 'error');
+      })
+      .finally(() => setViewLoading(false));
+    // Open a circular once when the page is reached with ?id=, including locked rows hidden from the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [openId, records, status]);
+  }, [openId, records, status, listLoading]);
 
   useEffect(() => {
     if (!viewing) return;
@@ -349,13 +369,31 @@ export function CircularsPage() {
     );
   }
 
+  if (planRequired) {
+    return (
+      <PageShell>
+        <PageTitle
+          title="Circulars"
+          subtitle="Departmental circulars for civil engineering teams."
+        />
+        <PlanAccessGate
+          detail={planRequired}
+          onRetry={() => {
+            openedId.current = null;
+            setPlanRequired(null);
+            setReloadKey((value) => value + 1);
+          }}
+        />
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell>
       <PageTitle
         title="Circulars"
         subtitle="Departmental circulars for civil engineering teams."
       />
-      {planRequired ? <PlanAccessGate detail={planRequired} /> : null}
       {planAccess.isSectionLocked('circulars') ? (
         <div className="mt-6">
           <SectionLockNote section="circulars" />

@@ -4,7 +4,11 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/hooks/use-auth';
 import { formatInrAmount } from '@/lib/billing';
 import { plansQuery, sectionLabel } from '@/lib/plan-access';
-import type { PlanRequiredDetail } from '@/types/billing';
+import type { PlanRequiredDetail, PlanRequiredPlan } from '@/types/billing';
+
+function planHref(plan: PlanRequiredPlan, next: string): string {
+  return plansQuery([plan], next);
+}
 
 export function PlanAccessGate({
   detail,
@@ -30,19 +34,33 @@ export function PlanAccessGate({
         {sectionLabel(detail.section) || 'This content'} needs a plan
       </h2>
       <p className="mt-2 text-sm leading-6 text-muted">{detail.message}</p>
+      {needsLogin ? (
+        <p className="mt-3 text-sm font-semibold text-navy">Log in first, then buy a plan.</p>
+      ) : null}
       {detail.plans.length ? (
         <ul className="mt-5 space-y-2 text-left">
           {detail.plans.map((plan) => (
-            <li
-              key={plan.id}
-              className="flex items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-sm"
-            >
-              <span className="font-semibold text-navy">{plan.name}</span>
-              <span className="font-semibold text-ink">{formatInrAmount(plan.price_inr)}</span>
+            <li key={plan.id}>
+              <button
+                type="button"
+                className="flex w-full items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-left text-sm hover:border-brand"
+                onClick={() => {
+                  if (needsLogin) {
+                    navigate(`/login?next=${encodeURIComponent(planHref(plan, next))}`);
+                    return;
+                  }
+                  navigate(planHref(plan, next));
+                }}
+              >
+                <span className="font-semibold text-navy">{plan.name}</span>
+                <span className="font-semibold text-ink">{formatInrAmount(plan.price_inr)}</span>
+              </button>
             </li>
           ))}
         </ul>
-      ) : null}
+      ) : (
+        <p className="mt-4 text-sm text-muted">No matching plan is listed for this content yet.</p>
+      )}
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         {needsLogin ? (
           <Button onClick={() => navigate(`/login?next=${encodeURIComponent(plansHref)}`)}>
@@ -67,10 +85,10 @@ export function PlanAccessGate({
 export function SectionLockNote({ section }: { section: string }) {
   return (
     <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-      <p className="font-semibold">{sectionLabel(section)} is locked for your current access.</p>
+      <p className="font-semibold">{sectionLabel(section)} includes locked rows.</p>
       <p className="mt-1 text-amber-900/80">
-        Open rows from your current access still appear. A locked row asks you to log in or buy the
-        matching plan.
+        Free ungated content stays visible. Locked rows stay hidden in this list and ask you to log
+        in or buy the matching plan when opened directly.
       </p>
     </div>
   );

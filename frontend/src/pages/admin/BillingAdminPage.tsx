@@ -12,7 +12,6 @@ import {
   useAdminBillingSummary,
   queryKeys,
   useAdminPlanAccessCatalog,
-  useAdminProjectCategories,
 } from '@/hooks/queries';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { usePermissions } from '@/hooks/use-permissions';
@@ -22,7 +21,7 @@ import { formatInrAmount, formatInrFromPaise, paymentStatusTone } from '@/lib/bi
 import { cn } from '@/lib/cn';
 import { getErrorMessage, getHttpStatus } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { describePlanAccess } from '@/lib/plan-access';
+import { describePlanAccess, planAccessLines } from '@/lib/plan-access';
 import { billingService } from '@/services/billing.service';
 import type { BillingPlan, BillingPlanCreate, BillingPlanUpdate } from '@/types/billing';
 
@@ -33,7 +32,6 @@ type PlanForm = {
   code: string;
   name: string;
   description: string;
-  project_category_id: string;
   unlocks_versions: string;
   requires_version: string;
   price_inr: string;
@@ -54,8 +52,7 @@ const blankForm = (): PlanForm => ({
   code: '',
   name: '',
   description: '',
-  project_category_id: '',
-  unlocks_versions: '1',
+  unlocks_versions: '',
   requires_version: '',
   price_inr: '',
   duration_days: '30',
@@ -116,19 +113,11 @@ export function BillingAdminPage() {
   const allPaymentsQuery = useAdminBillingPayments({});
   const entitlementsQuery = useAdminBillingEntitlements({ active_only: activeOnly });
   const allEntitlementsQuery = useAdminBillingEntitlements({});
-  const categoriesQuery = useAdminProjectCategories();
   const accessCatalogQuery = useAdminPlanAccessCatalog(tab === 'plans');
   const [form, setForm] = useState<PlanForm>(blankForm());
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
   const [accessPlan, setAccessPlan] = useState<BillingPlan | null>(null);
-
-  const categoryName = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const category of categoriesQuery.data ?? []) {
-      map.set(category.id, category.name);
-    }
-    return map;
-  }, [categoriesQuery.data]);
 
   const accessByPlan = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -160,26 +149,36 @@ export function BillingAdminPage() {
     setEditingId(null);
   }
 
-  function editPlan(plan: BillingPlan) {
+  async function editPlan(plan: BillingPlan) {
     setTab('plans');
     setEditingId(plan.id);
-    setForm({
-      code: plan.code,
-      name: plan.name,
-      description: plan.description ?? '',
-      project_category_id: plan.project_category_id ?? '',
-      unlocks_versions: plan.unlocks_versions.join(', '),
-      requires_version: plan.requires_version != null ? String(plan.requires_version) : '',
-      price_inr: String(plan.price_inr),
-      duration_days: String(plan.duration_days),
-      is_active: plan.is_active,
-    });
+    setEditLoading(true);
+    try {
+      const fresh = await billingService.adminGetPlan(plan.id);
+      setForm({
+        code: fresh.code,
+        name: fresh.name,
+        description: fresh.description ?? '',
+        unlocks_versions: fresh.unlocks_versions.join(', '),
+        requires_version: fresh.requires_version != null ? String(fresh.requires_version) : '',
+        price_inr: String(fresh.price_inr),
+        duration_days: String(fresh.duration_days),
+        is_active: fresh.is_active,
+      });
+    } catch (error) {
+      setEditingId(null);
+      toast(getErrorMessage(error), 'error');
+    } finally {
+      setEditLoading(false);
+    }
   }
 
   const save = useMutation({
     mutationFn: async () => {
       const unlocks = parseVersions(form.unlocks_versions);
-      if (!unlocks.length) throw new Error('Unlocks versions must include at least one number >= 1');
+      if (form.unlocks_versions.trim() && !unlocks.length) {
+        throw new Error('Unlocks versions must include at least one number >= 1');
+      }
       const pricePaise = inrToPaise(form.price_inr);
       if (pricePaise < 100) throw new Error('Paid plans must be at least ₹1');
       const duration = Number(form.duration_days);
@@ -195,7 +194,7 @@ export function BillingAdminPage() {
         const input: BillingPlanUpdate = {
           name: form.name.trim(),
           description: form.description.trim() || null,
-          unlocks_versions: unlocks,
+          ...(unlocks.length ? { unlocks_versions: unlocks } : {}),
           requires_version: requires,
           price_paise: pricePaise,
           duration_days: duration,
@@ -213,8 +212,7 @@ export function BillingAdminPage() {
         code,
         name,
         description: form.description.trim() || null,
-        project_category_id: form.project_category_id || null,
-        unlocks_versions: unlocks,
+        ...(unlocks.length ? { unlocks_versions: unlocks } : {}),
         requires_version: requires,
         price_paise: pricePaise,
         currency: 'INR',
@@ -223,11 +221,12 @@ export function BillingAdminPage() {
       };
       return billingService.adminCreatePlan(input);
     },
-    onSuccess: async () => {
+    onSuccess: async (plan) => {
       const wasEditing = Boolean(editingId);
       await refresh();
       resetForm();
-      toast(wasEditing ? 'Plan updated' : 'Plan created');
+      toast(wasEditing ? 'Plan updated' : 'Plan created. Choose which content it unlocks.');
+      if (!wasEditing) setAccessPlan(plan);
     },
     onError: (error) => toast(getErrorMessage(error), 'error'),
   });
@@ -323,6 +322,12 @@ export function BillingAdminPage() {
             <h2 className="text-lg font-extrabold text-navy">
               {editingId ? 'Edit paid plan' : 'Create paid plan'}
             </h2>
+            <p className="mt-1 text-sm text-muted">
+              Plans are global. After you save, choose which sections or rows the plan unlocks.
+            </p>
+            {editLoading ? (
+              <p className="mt-3 text-sm font-semibold text-muted">Loading plan…</p>
+            ) : null}
             <form
               className="mt-4 grid gap-3 md:grid-cols-2"
               onSubmit={(event) => {
@@ -360,29 +365,12 @@ export function BillingAdminPage() {
                 />
               </label>
               <label className="text-sm font-semibold text-ink">
-                Project category
-                <select
-                  className={fieldClass}
-                  value={form.project_category_id}
-                  disabled={!!editingId}
-                  onChange={(event) => setForm({ ...form, project_category_id: event.target.value })}
-                >
-                  <option value="">Global / shared</option>
-                  {(categoriesQuery.data ?? []).map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-sm font-semibold text-ink">
                 Unlocks versions
                 <input
                   className={fieldClass}
                   value={form.unlocks_versions}
                   onChange={(event) => setForm({ ...form, unlocks_versions: event.target.value })}
-                  placeholder="1 or 1, 2"
-                  required
+                  placeholder="Leave blank for version 1"
                 />
               </label>
               <label className="text-sm font-semibold text-ink">
@@ -467,7 +455,7 @@ export function BillingAdminPage() {
                     <thead>
                       <tr className="border-b border-line bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-muted">
                         <th className="px-4 py-3">Plan</th>
-                        <th className="px-4 py-3">Category</th>
+                        <th className="px-4 py-3">Access</th>
                         <th className="px-4 py-3">Versions</th>
                         <th className="px-4 py-3">Price</th>
                         <th className="px-4 py-3">Duration</th>
@@ -494,23 +482,21 @@ export function BillingAdminPage() {
                               </div>
                             </td>
                             <td className="px-4 py-3 text-muted">
-                              {plan.project_category_id
-                                ? categoryName.get(plan.project_category_id) ||
-                                  plan.project_category_id
-                                : 'Global'}
+                              {planAccessLines(plan, accessByPlan.get(plan.id)).length ? (
+                                <ul className="space-y-1 text-xs">
+                                  {planAccessLines(plan, accessByPlan.get(plan.id)).map((line) => (
+                                    <li key={line}>{line}</li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="text-xs">No section gating</p>
+                              )}
                             </td>
                             <td className="px-4 py-3">
                               <p>Unlocks: {plan.unlocks_versions.join(', ')}</p>
                               {plan.requires_version != null ? (
                                 <p className="text-xs text-muted">Requires v{plan.requires_version}</p>
                               ) : null}
-                              {(accessByPlan.get(plan.id) ?? []).length ? (
-                                <p className="mt-1 text-xs text-muted">
-                                  {accessByPlan.get(plan.id)?.join(' · ')}
-                                </p>
-                              ) : (
-                                <p className="mt-1 text-xs text-muted">No section gating</p>
-                              )}
                             </td>
                             <td className="px-4 py-3 font-semibold text-ink">
                               {formatInrFromPaise(plan.price_paise, plan.currency)}
@@ -539,7 +525,7 @@ export function BillingAdminPage() {
                                     <button
                                       type="button"
                                       className="rounded-md border border-line px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50"
-                                      onClick={() => editPlan(plan)}
+                                      onClick={() => void editPlan(plan)}
                                     >
                                       Edit
                                     </button>

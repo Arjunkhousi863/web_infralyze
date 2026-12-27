@@ -15,6 +15,7 @@ export type BillingPlan = {
   is_upgrade_plan: boolean;
   user_eligible?: boolean | null;
   already_owned?: boolean | null;
+  access_rules?: PlanAccessRule[];
   created_at?: string | null;
 };
 
@@ -22,8 +23,7 @@ export type BillingPlanCreate = {
   code: string;
   name: string;
   description?: string | null;
-  project_category_id?: string | null;
-  unlocks_versions: number[];
+  unlocks_versions?: number[];
   requires_version?: number | null;
   price_paise: number;
   currency?: string;
@@ -162,6 +162,19 @@ export type PlanAccessResponse = {
 export type PlanAccessCatalog = {
   sections: string[];
   plans: PlanAccessResponse[];
+};
+
+export type PlanAccessOption = {
+  id: string;
+  label: string;
+  resource_type: string;
+  parent_id?: string | null;
+  parent_label?: string | null;
+};
+
+export type PlanAccessOptions = {
+  sections: string[];
+  options: Record<string, PlanAccessOption[]>;
 };
 
 export type PlanRequiredPlan = {
