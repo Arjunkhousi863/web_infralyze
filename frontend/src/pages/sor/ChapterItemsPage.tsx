@@ -45,17 +45,6 @@ const blankForm = (): FormState => ({
 const fieldClass =
   'mt-1 h-10 w-full rounded-md border border-line bg-white px-3 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-brand/15';
 
-function formatAddedDate(value?: string | null): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(date);
-}
-
 function formatRate(value?: number | null): string {
   if (value == null || Number.isNaN(value)) return '—';
   return `₹ ${value.toLocaleString('en-IN')}`;
@@ -80,7 +69,6 @@ export function ChapterItemsPage() {
   const canCreateItems = can(PERM.chapterItemsCreate) || canManageItems;
   const canEditItems = can(PERM.chapterItemsEdit) || canManageItems;
   const canDeleteItems = can(PERM.chapterItemsDelete) || canManageItems;
-  const canSeeDateAdded = can(PERM.chapterItemsSeeDateAdded);
   const canManageDetails = canAny(CHAPTER_ITEM_DETAIL_WRITE_PERMS);
   const admin = canAny(CHAPTER_ITEM_WRITE_PERMS);
   const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
@@ -474,9 +462,6 @@ export function ChapterItemsPage() {
                           <th className="px-3 py-3">Description</th>
                           <th className="whitespace-nowrap px-3 py-3">Unit</th>
                           <th className="whitespace-nowrap px-3 py-3">Rate</th>
-                          {canSeeDateAdded ? (
-                            <th className="whitespace-nowrap px-3 py-3">Date added</th>
-                          ) : null}
                           {admin ? (
                             <th className="whitespace-nowrap px-3 py-3">Added by</th>
                           ) : null}
@@ -566,11 +551,6 @@ export function ChapterItemsPage() {
                               <td className="whitespace-nowrap px-3 py-3 font-medium">
                                 {formatRate(item.rate)}
                               </td>
-                              {canSeeDateAdded ? (
-                                <td className="whitespace-nowrap px-3 py-3 text-muted">
-                                  {formatAddedDate(item.created_at)}
-                                </td>
-                              ) : null}
                               {admin ? (
                                 <td className="whitespace-nowrap px-3 py-3 text-muted">
                                   {item.added_by_name?.trim() || '—'}

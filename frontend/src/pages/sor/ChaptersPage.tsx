@@ -16,7 +16,6 @@ export function ChaptersPage() {
   const { can, canAny } = usePermissions();
   const canManageChapters = canAny(CHAPTER_WRITE_PERMS);
   const showDescription = can(PERM.chaptersSeeDescription);
-  const showDateAdded = can(PERM.chaptersSeeDateAdded);
   const categories = useProjectCategories();
   const category = categories.data?.find((item) => item.slug === slug);
   const chapters = useChapters(
@@ -105,9 +104,6 @@ export function ChaptersPage() {
                         <th className="whitespace-nowrap px-4 py-3">Chapter no.</th>
                         <th className="px-4 py-3">Chapter name</th>
                         {showDescription ? <th className="px-4 py-3">Description</th> : null}
-                        {showDateAdded ? (
-                          <th className="whitespace-nowrap px-4 py-3">Date added</th>
-                        ) : null}
                       </tr>
                     </thead>
                     <tbody>
@@ -124,17 +120,6 @@ export function ChaptersPage() {
                           {showDescription ? (
                             <td className="px-4 py-3 text-muted">
                               {chapter.description?.trim() || '—'}
-                            </td>
-                          ) : null}
-                          {showDateAdded ? (
-                            <td className="whitespace-nowrap px-4 py-3 text-muted">
-                              {chapter.created_at
-                                ? new Intl.DateTimeFormat('en-US', {
-                                    month: 'short',
-                                    day: 'numeric',
-                                    year: 'numeric',
-                                  }).format(new Date(chapter.created_at))
-                                : '—'}
                             </td>
                           ) : null}
                         </tr>
