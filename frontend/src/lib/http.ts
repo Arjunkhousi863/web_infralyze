@@ -27,6 +27,7 @@ const publicAuthPaths = [
   '/auth/register',
   '/auth/refresh',
   '/auth/password/forgot',
+  '/auth/password/reset',
   '/auth/google/url',
   '/auth/google/callback',
   '/auth/google/id-token',

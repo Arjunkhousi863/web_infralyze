@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { AuthCard, AuthDivider, AuthTabs } from '@/components/auth/auth-card';
 import { GoogleButton } from '@/components/auth/google-button';
@@ -34,9 +34,13 @@ export function LoginPage() {
   usePageTitle('Log in');
   const { loginWithEmail, forcedLogout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const passwordReset = Boolean(
+    (location.state as { passwordReset?: boolean } | null)?.passwordReset,
+  );
   const [params] = useSearchParams();
   const [lastMethod] = useState(() => lastLoginMethod.get());
-  const [tab, setTab] = useState<'email' | 'phone'>(lastMethod === 'phone' ? 'phone' : 'email');
+  const [tab, setTab] = useState<'email' | 'phone'>('email');
   const [banner, setBanner] = useState<string | null>(null);
   const form = useForm<LoginValues>({
     resolver: zodResolver(schema),
@@ -85,6 +89,14 @@ export function LoginPage() {
         <div className="mb-5">
           <p className="mb-2 text-sm font-extrabold text-navy">{FORCED_LOGOUT_TITLE}</p>
           <FormBanner message={FORCED_LOGOUT_MESSAGE} />
+        </div>
+      ) : null}
+      {passwordReset ? (
+        <div className="mb-5">
+          <FormBanner
+            message="Password reset successfully. Log in with your new password."
+            tone="info"
+          />
         </div>
       ) : null}
       {lastMethod ? (

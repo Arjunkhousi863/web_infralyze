@@ -2,6 +2,7 @@ import { ArrowLeft, Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Logo } from '@/components/brand/logo';
+import { useToast } from '@/hooks/use-toast';
 
 const points = [
   'SOR lookup from category to item, with acceptance on the same screen.',
@@ -101,6 +102,7 @@ export function AuthTabs({
   onChange: (value: 'email' | 'phone') => void;
   lastUsed?: 'email' | 'phone' | null;
 }) {
+  const toast = useToast();
   const tabs = [
     { id: 'email', label: 'Email' },
     { id: 'phone', label: 'WhatsApp OTP' },
@@ -117,7 +119,13 @@ export function AuthTabs({
               ? 'flex items-center justify-center gap-2 rounded-lg bg-white py-2 text-navy shadow-[0_1px_3px_rgba(15,23,42,0.12)] ring-1 ring-line'
               : 'flex items-center justify-center gap-2 rounded-lg py-2 text-muted transition-colors hover:text-navy'
           }
-          onClick={() => onChange(tab.id)}
+          onClick={() => {
+            if (tab.id === 'phone') {
+              toast('This service is currently unavailable', 'error');
+              return;
+            }
+            onChange(tab.id);
+          }}
         >
           {tab.label}
           {lastUsed === tab.id ? <LastUsedBadge /> : null}

@@ -30,6 +30,7 @@ import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { GoogleCallbackPage } from '@/pages/auth/GoogleCallbackPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
+import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { CircularDetailPage } from '@/pages/circulars/CircularDetailPage';
 import { CircularsPage } from '@/pages/circulars/CircularsPage';
 import { CircularViewPage } from '@/pages/circulars/CircularViewPage';
@@ -109,6 +110,7 @@ export const router = createBrowserRouter([
       {
         element: <AuthLayout />,
         children: [
+          { path: 'reset-password', element: <ResetPasswordPage /> },
           {
             element: <GuestOnly />,
             children: [

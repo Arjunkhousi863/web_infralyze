@@ -33,6 +33,13 @@ export const authService = {
     });
     return data;
   },
+  async resetPassword(accessToken: string, newPassword: string): Promise<MessageResponse> {
+    const { data } = await authHttp.post<MessageResponse>('/api/v1/auth/password/reset', {
+      access_token: accessToken,
+      new_password: newPassword,
+    });
+    return data;
+  },
   async googleUrl(redirectTo: string): Promise<string> {
     const { data } = await authHttp.get<{ url: string }>('/api/v1/auth/google/url', {
       params: { redirect_to: redirectTo },

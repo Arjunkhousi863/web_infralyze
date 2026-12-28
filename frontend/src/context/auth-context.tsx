@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { AuthContext, type AuthContextValue, type AuthStatus } from '@/context/auth-state';
 import { useToast } from '@/hooks/use-toast';
@@ -28,9 +28,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [forcedLogout, setForcedLogout] = useState(false);
+  const sessionVersion = useRef(0);
 
   const becomeAnonymous = useCallback(
     (replaced: boolean) => {
+      sessionVersion.current += 1;
       authStorage.clear();
       queryClient.clear();
       setUser(null);
@@ -57,18 +59,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     async function restore() {
+      const version = sessionVersion.current;
       if (!authStorage.getAccessToken()) {
         if (active) setStatus('anonymous');
         return;
       }
       try {
         const profile = await authService.me();
-        if (!active) return;
+        if (!active || version !== sessionVersion.current) return;
         authStorage.setUserCache(profile);
         setUser(profile);
         setStatus('authenticated');
       } catch (error) {
-        if (!active) return;
+        if (!active || version !== sessionVersion.current) return;
         if (isSessionReplacedError(error)) {
           becomeAnonymous(true);
           return;
@@ -98,14 +101,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     async function checkSession() {
+      const version = sessionVersion.current;
       if (!authStorage.getAccessToken()) return;
       try {
         const profile = await authService.me();
-        if (cancelled) return;
+        if (cancelled || version !== sessionVersion.current) return;
         authStorage.setUserCache(profile);
         setUser(profile);
       } catch (error) {
-        if (cancelled) return;
+        if (cancelled || version !== sessionVersion.current) return;
         if (
           isSessionReplacedError(error) ||
           isUnauthorized(error) ||
@@ -176,6 +180,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     toast('Logout successful!');
   }, [becomeAnonymous, toast]);
 
+  const clearLocalSession = useCallback(() => {
+    becomeAnonymous(false);
+  }, [becomeAnonymous]);
+
   const deleteAccount = useCallback(async () => {
     const userId = user?.id;
     try {
@@ -208,8 +216,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sendPhoneOtp: authService.sendPhoneOtp,
       verifyPhoneOtp,
       forgotPassword: (email: string) =>
-        authService.forgotPassword(email, `${window.location.origin}/login`),
+        authService.forgotPassword(email, `${window.location.origin}/reset-password`),
       logout,
+      clearLocalSession,
       deleteAccount,
       updateProfile,
     }),
@@ -222,6 +231,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeSession,
       verifyPhoneOtp,
       logout,
+      clearLocalSession,
       deleteAccount,
       updateProfile,
     ],
