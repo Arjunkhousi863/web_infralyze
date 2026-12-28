@@ -148,8 +148,9 @@ export function PlanAccessFields({
     <div className="md:col-span-2">
       <h3 className="text-base font-extrabold text-navy">Plan access</h3>
       <p className="mt-1 text-sm text-muted">
-        For each section choose no gate, the whole section, or selected rows. SOR rows can be a
-        project category, chapter, or chapter item, grouped by parent.
+        For each section, choose the whole section or selected rows. Click the selected option again
+        to remove that rule. Sections without a selection have no access rule in this plan. SOR rows
+        can be a project category, chapter, or chapter item, grouped by parent.
       </p>
       {loading ? (
         <div className="flex justify-center py-10 text-muted">
@@ -176,7 +177,6 @@ export function PlanAccessFields({
                 <div className="mt-3 flex flex-wrap gap-2">
                   {(
                     [
-                      ['none', 'No gate'],
                       ['section', 'Whole section'],
                       ['partial', 'Selected rows'],
                     ] as const
@@ -185,14 +185,21 @@ export function PlanAccessFields({
                       key={mode}
                       type="button"
                       disabled={!canManage}
+                      aria-pressed={rule.mode === mode}
+                      title={rule.mode === mode ? 'Click again to remove this rule' : undefined}
                       className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
                         rule.mode === mode ? 'bg-navy text-white' : 'border border-line'
                       }`}
                       onClick={() =>
-                        update(section, {
-                          mode,
-                          resource_ids: mode === 'partial' ? rule.resource_ids : [],
-                        })
+                        update(
+                          section,
+                          rule.mode === mode
+                            ? { mode: 'none', resource_ids: [] }
+                            : {
+                                mode,
+                                resource_ids: mode === 'partial' ? rule.resource_ids : [],
+                              },
+                        )
                       }
                     >
                       {label}
