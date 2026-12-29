@@ -15,7 +15,7 @@ export function LabPreviewCard({
 }) {
   const logo = safeMediaUrl(lab.logo_url);
   const government = lab.lab_type?.toLowerCase() === 'government';
-  const description = lab.description?.trim() || 'Testing laboratory.';
+  const description = locked ? '' : lab.description?.trim() || 'Testing laboratory.';
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition duration-200 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-[0_16px_40px_-24px_rgba(29,78,216,0.45)]">
@@ -23,12 +23,13 @@ export function LabPreviewCard({
         type="button"
         className="block w-full text-left"
         onClick={onView}
-        aria-label={locked ? `Login to view ${lab.name}` : `View all details for ${lab.name}`}
+        aria-label={locked ? `Locked. Buy a plan to view ${lab.name}` : `View all details for ${lab.name}`}
       >
         <LabPreviewImage src={logo} name={lab.name} />
         <div className="flex flex-1 flex-col p-4 pb-3">
           <div className="flex items-start justify-between gap-3">
             <h2 className="min-w-0 break-words text-base font-bold leading-snug text-navy">
+              {locked ? <Lock size={14} className="mr-1 inline" /> : null}
               {lab.name}
             </h2>
             <span
@@ -40,7 +41,9 @@ export function LabPreviewCard({
               {labTypeLabel(lab.lab_type)}
             </span>
           </div>
-          <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-600">{description}</p>
+          {description ? (
+            <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-600">{description}</p>
+          ) : null}
         </div>
       </button>
       <div className="mt-auto px-4 pb-4">
@@ -55,7 +58,7 @@ export function LabPreviewCard({
           onClick={onView}
         >
           {locked ? <Lock size={14} /> : null}
-          {locked ? 'Login to view all' : 'View all'}
+          {locked ? 'Buy' : 'View all'}
         </button>
       </div>
     </article>

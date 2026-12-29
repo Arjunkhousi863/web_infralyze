@@ -11,6 +11,7 @@ import { usePlanAccess } from '@/hooks/use-plan-access';
 import { usePageTitle } from '@/hooks/use-page-title';
 import { PERM } from '@/lib/permissions';
 import { PermissionDenied } from '@/components/auth/permission-gate';
+import { LockedContentDialog, useLockedPrompt } from '@/components/billing/locked-content';
 import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { labSearchBlob } from '@/lib/lab';
 import type { LabType } from '@/types/content';
@@ -23,6 +24,7 @@ export function LabsPage() {
   const signedIn = status === 'authenticated';
   const canBrowseLabs = !ready || !catalogHas(PERM.labsView) || can(PERM.labsView);
   const planAccess = usePlanAccess();
+  const locked = useLockedPrompt();
   const [params] = useSearchParams();
   const qParam = params.get('q') ?? '';
   const [search, setSearch] = useState(qParam);
@@ -41,8 +43,8 @@ export function LabsPage() {
       .filter((lab) => labType === 'all' || lab.lab_type?.toLowerCase() === labType)
       .filter((lab) => {
         if (!needle) return true;
-        if (!signedIn) {
-          return [lab.name, lab.description ?? '', lab.lab_type ?? '']
+        if (lab.locked || !signedIn) {
+          return [lab.name, lab.locked ? '' : (lab.description ?? ''), lab.lab_type ?? '']
             .join(' ')
             .toLowerCase()
             .includes(needle);
@@ -59,6 +61,11 @@ export function LabsPage() {
   }
 
   function openLab(labId: string) {
+    const lab = (query.data ?? []).find((item) => item.id === labId);
+    if (lab?.locked) {
+      locked.showLocked({ title: lab.name, section: 'labs', plans: lab.plans ?? [] });
+      return;
+    }
     navigate(`/labs/${labId}`);
   }
 
@@ -135,6 +142,7 @@ export function LabsPage() {
                   <LabPreviewCard
                     key={lab.id}
                     lab={lab}
+                    locked={lab.locked === true}
                     onView={() => openLab(lab.id)}
                   />
                 ))}
@@ -163,6 +171,7 @@ export function LabsPage() {
           </QueryState>
         )}
       </div>
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
     </PageShell>
   );
 }

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Container, PageHeader } from '@/components/layout/page';
 import { Badge } from '@/components/ui/badge';
+import { LockedContentDialog, LockedMark, useLockedPrompt } from '@/components/billing/locked-content';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useAuth } from '@/hooks/use-auth';
 import { usePageTitle } from '@/hooks/use-page-title';
@@ -19,6 +20,7 @@ export function SearchPage() {
   const { can, canAny } = usePermissions();
   const admin = canAny(ADMIN_DESK_PERMS);
   const staff = (signedIn && isStaff(user?.role)) || can(PERM.testsAccess);
+  const locked = useLockedPrompt();
   const query = useQuery({
     queryKey: ['global-search', q, signedIn, admin, staff],
     queryFn: () => searchSite(q, { signedIn, admin, staff }),
@@ -54,14 +56,35 @@ export function SearchPage() {
               <ul className="space-y-3">
                 {query.data?.map((hit) => (
                   <li key={`${hit.kind}-${hit.id}`}>
-                    <Link
-                      to={hit.href}
-                      className="block cursor-pointer rounded-2xl border border-line bg-white p-5 hover:border-brand/40 hover:bg-slate-50/70"
-                    >
-                      <Badge tone="brand">{globalKindLabel(hit.kind)}</Badge>
-                      <h2 className="mt-2 text-lg font-extrabold text-navy">{hit.title}</h2>
-                      <p className="mt-1 text-sm text-muted">{hit.subtitle}</p>
-                    </Link>
+                    {hit.locked ? (
+                      <button
+                        type="button"
+                        className="block w-full cursor-pointer rounded-2xl border border-line bg-white p-5 text-left hover:border-brand/40 hover:bg-slate-50/70"
+                        onClick={() =>
+                          locked.showLocked({
+                            title: hit.title,
+                            section: hit.section || 'sors',
+                            plans: hit.plans ?? [],
+                          })
+                        }
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Badge tone="brand">{globalKindLabel(hit.kind)}</Badge>
+                          <LockedMark />
+                        </span>
+                        <h2 className="mt-2 text-lg font-extrabold text-navy">{hit.title}</h2>
+                        <p className="mt-1 text-sm text-muted">{hit.subtitle}</p>
+                      </button>
+                    ) : (
+                      <Link
+                        to={hit.href}
+                        className="block cursor-pointer rounded-2xl border border-line bg-white p-5 hover:border-brand/40 hover:bg-slate-50/70"
+                      >
+                        <Badge tone="brand">{globalKindLabel(hit.kind)}</Badge>
+                        <h2 className="mt-2 text-lg font-extrabold text-navy">{hit.title}</h2>
+                        <p className="mt-1 text-sm text-muted">{hit.subtitle}</p>
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -69,6 +92,7 @@ export function SearchPage() {
           </QueryState>
         )}
       </Container>
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
     </>
   );
 }

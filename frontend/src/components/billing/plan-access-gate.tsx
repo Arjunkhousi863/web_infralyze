@@ -87,8 +87,7 @@ export function SectionLockNote({ section }: { section: string }) {
     <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
       <p className="font-semibold">{sectionLabel(section)} includes locked rows.</p>
       <p className="mt-1 text-amber-900/80">
-        Free ungated content stays visible. Locked rows stay hidden in this list and ask you to log
-        in or buy the matching plan when opened directly.
+        Locked rows stay visible. Open one, or use Buy, to see the plans that unlock it.
       </p>
     </div>
   );

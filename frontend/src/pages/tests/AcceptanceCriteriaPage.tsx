@@ -2,7 +2,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { SectionLockNote } from '@/components/billing/plan-access-gate';
+import {
+  LockedBuyButton,
+  LockedContentDialog,
+  LockedMark,
+  useLockedPrompt,
+} from '@/components/billing/locked-content';
+import { PlanAccessGate, SectionLockNote } from '@/components/billing/plan-access-gate';
+import { getPlanRequiredDetail } from '@/lib/plan-access';
+import type { PlanRequiredDetail } from '@/types/billing';
 import { PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
 import { RichTextEditor } from '@/components/ui/rich-text-editor';
@@ -40,6 +48,8 @@ export function AcceptanceCriteriaPage() {
   const { status } = useAuth();
   const { can, canAny, ready } = usePermissions();
   const planAccess = usePlanAccess();
+  const locked = useLockedPrompt();
+  const [planRequired, setPlanRequired] = useState<PlanRequiredDetail | null>(null);
   const listsReady = status !== 'loading';
   const canCreateCriteria = can(PERM.acceptanceCriteriaCreate);
   const canEditCriteria = can(PERM.acceptanceCriteriaEdit);
@@ -110,7 +120,7 @@ export function AcceptanceCriteriaPage() {
     const q = search.trim().toLowerCase();
     return (query.data ?? []).filter((item) => {
       if (!q) return true;
-      return `${item.name} ${item.criteria} ${item.posted_by}`.toLowerCase().includes(q);
+      return `${item.name} ${item.locked ? '' : item.criteria} ${item.posted_by}`.toLowerCase().includes(q);
     });
   }, [query.data, search]);
 
@@ -149,8 +159,24 @@ export function AcceptanceCriteriaPage() {
     }
     if (!query.data || openedId.current === openId) return;
     const item = query.data.find((row) => row.id === openId);
-    if (!item) return;
+    if (!item) {
+      openedId.current = openId;
+      void testsService
+        .getCriterion(openId, admin)
+        .catch((error: unknown) => {
+          const detail = getPlanRequiredDetail(error);
+          if (detail) setPlanRequired(detail);
+        });
+      return;
+    }
     openedId.current = openId;
+    if (item.locked) {
+      void testsService.getCriterion(item.id, admin).catch((error: unknown) => {
+        const detail = getPlanRequiredDetail(error);
+        if (detail) setPlanRequired(detail);
+      });
+      return;
+    }
     let cancelled = false;
     setViewing(item);
     setViewLoading(true);
@@ -171,12 +197,26 @@ export function AcceptanceCriteriaPage() {
   }, [openId, query.data, admin, toast]);
 
   async function openCriterion(item: AcceptanceCriterion) {
+    if (item.locked) {
+      locked.showLocked({
+        title: item.name,
+        section: 'acceptance_criteria',
+        plans: item.plans ?? [],
+      });
+      return;
+    }
     setViewing(item);
     setViewLoading(true);
     try {
       const fresh = await testsService.getCriterion(item.id, admin);
       setViewing(fresh);
     } catch (error) {
+      const detail = getPlanRequiredDetail(error);
+      if (detail) {
+        setViewing(null);
+        setPlanRequired(detail);
+        return;
+      }
       toast(getErrorMessage(error), 'error');
     } finally {
       setViewLoading(false);
@@ -196,6 +236,24 @@ export function AcceptanceCriteriaPage() {
 
   if (!canAccessCriteria) {
     return <Navigate to="/standard-materials" replace />;
+  }
+
+  if (planRequired) {
+    return (
+      <div className="site-container py-8 sm:py-10">
+        <PageTitle
+          title="Acceptance Criteria"
+          subtitle="A shared library of acceptance criteria, posted by everyone in your organization."
+        />
+        <PlanAccessGate
+          detail={planRequired}
+          onRetry={() => {
+            setPlanRequired(null);
+            void query.refetch();
+          }}
+        />
+      </div>
+    );
   }
 
   return (
@@ -295,6 +353,7 @@ export function AcceptanceCriteriaPage() {
                   <th className="px-4 py-3">Acceptance criteria</th>
                   {admin ? <th className="px-4 py-3">Posted by</th> : null}
                   {admin ? <th className="px-4 py-3">Date added</th> : null}
+                  <th className="px-4 py-3 text-right">Access</th>
                   {admin ? <th className="px-4 py-3 text-right">Action</th> : null}
                 </tr>
               </thead>
@@ -306,9 +365,14 @@ export function AcceptanceCriteriaPage() {
                       className="cursor-pointer border-t border-line align-top hover:bg-slate-50/80"
                       onClick={() => void openCriterion(item)}
                     >
-                      <td className="px-4 py-3 font-semibold text-ink">{item.name}</td>
+                      <td className="px-4 py-3 font-semibold text-ink">
+                        <span className="inline-flex items-center gap-2">
+                          {item.name}
+                          {item.locked ? <LockedMark /> : null}
+                        </span>
+                      </td>
                       <td className="max-w-xl px-4 py-3 text-slate-600">
-                        <span className="line-clamp-2">{item.criteria || '—'}</span>
+                        <span className="line-clamp-2">{item.locked ? '—' : item.criteria || '—'}</span>
                       </td>
                       {admin ? (
                         <td className="whitespace-nowrap px-4 py-3">{item.posted_by}</td>
@@ -316,6 +380,16 @@ export function AcceptanceCriteriaPage() {
                       {admin ? (
                         <td className="whitespace-nowrap px-4 py-3">{formatListDate(item.created_at)}</td>
                       ) : null}
+                      <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
+                        {item.locked ? (
+                          <LockedBuyButton
+                            title={item.name}
+                            section="acceptance_criteria"
+                            plans={item.plans ?? []}
+                            onOpen={locked.showLocked}
+                          />
+                        ) : null}
+                      </td>
                       {canEditCriteria || canDeleteCriteria ? (
                         <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
                           <div className="flex items-center justify-end gap-2">
@@ -412,6 +486,7 @@ export function AcceptanceCriteriaPage() {
           </div>
         </div>
       ) : null}
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
     </div>
   );
 }

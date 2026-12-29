@@ -6,6 +6,7 @@ import { labsService } from '@/services/labs.service';
 import { projectCategoriesService } from '@/services/project-categories.service';
 import { testsService } from '@/services/tests.service';
 import { labSearchBlob } from '@/lib/lab';
+import type { PlanRequiredPlan } from '@/types/billing';
 import type {
   Chapter,
   ChapterItem,
@@ -37,6 +38,9 @@ export type GlobalSearchHit = {
   href: string;
   score: number;
   exactSection?: boolean;
+  locked?: boolean;
+  plans?: PlanRequiredPlan[];
+  section?: string;
 };
 
 type SearchOptions = {
@@ -292,24 +296,32 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       id: category.id,
       kind: 'sor_category',
       title: category.name,
-      subtitle: category.coming_soon ? 'Coming soon' : 'SOR category',
+      subtitle: category.locked ? 'Locked SOR category' : category.coming_soon ? 'Coming soon' : 'SOR category',
       href: `/sors/${category.slug}`,
       score: score + 4,
+      locked: category.locked === true,
+      plans: category.plans ?? [],
+      section: 'sors',
     });
   }
 
   for (const lab of index.labs) {
-    const score = scoreText(q, lab.name, labSearchBlob(lab));
+    const score = scoreText(q, lab.name, lab.locked ? lab.lab_type : labSearchBlob(lab));
     if (!score) continue;
     hits.push({
       id: lab.id,
       kind: 'lab',
       title: lab.name,
-      subtitle: options.signedIn
-        ? [lab.lab_type, lab.address].filter(Boolean).join(' · ') || 'Testing lab'
-        : lab.lab_type || 'Testing lab',
+      subtitle: lab.locked
+        ? 'Locked lab'
+        : options.signedIn
+          ? [lab.lab_type, lab.address].filter(Boolean).join(' · ') || 'Testing lab'
+          : lab.lab_type || 'Testing lab',
       href: `/labs/${lab.id}`,
       score,
+      locked: lab.locked === true,
+      plans: lab.plans ?? [],
+      section: 'labs',
     });
   }
 
@@ -328,31 +340,45 @@ export async function searchSite(query: string, options: SearchOptions): Promise
   }
 
   for (const test of index.tests) {
-    const extra = [test.test_type, test.test_on, test.targets, test.method, test.posted_by, ...(test.material_names ?? [])]
-      .filter(Boolean)
-      .join(' ');
+    const extra = test.locked
+      ? [test.test_type, test.test_on, test.posted_by].filter(Boolean).join(' ')
+      : [test.test_type, test.test_on, test.targets, test.method, test.posted_by, ...(test.material_names ?? [])]
+          .filter(Boolean)
+          .join(' ');
     const score = scoreText(q, test.name, extra);
     if (!score) continue;
     hits.push({
       id: test.id,
       kind: 'test',
       title: test.name,
-      subtitle: [test.test_type, test.test_on].filter(Boolean).join(' · ') || 'Master test',
+      subtitle: test.locked
+        ? 'Locked master test'
+        : [test.test_type, test.test_on].filter(Boolean).join(' · ') || 'Master test',
       href: `/tests?q=${encodeURIComponent(test.name)}`,
       score,
+      locked: test.locked === true,
+      plans: test.plans ?? [],
+      section: 'tests',
     });
   }
 
   for (const item of index.criteria) {
-    const score = scoreText(q, item.name, `${item.criteria} ${item.posted_by}`);
+    const score = scoreText(q, item.name, `${item.locked ? '' : item.criteria} ${item.posted_by}`);
     if (!score) continue;
     hits.push({
       id: item.id,
       kind: 'criteria',
       title: item.name,
-      subtitle: item.posted_by ? `Posted by ${item.posted_by}` : 'Acceptance criteria',
+      subtitle: item.locked
+        ? 'Locked acceptance criteria'
+        : item.posted_by
+          ? `Posted by ${item.posted_by}`
+          : 'Acceptance criteria',
       href: `/acceptance-criteria?q=${encodeURIComponent(item.name)}&id=${encodeURIComponent(item.id)}`,
       score,
+      locked: item.locked === true,
+      plans: item.plans ?? [],
+      section: 'acceptance_criteria',
     });
   }
 
@@ -361,16 +387,21 @@ export async function searchSite(query: string, options: SearchOptions): Promise
     const score = scoreText(
       q,
       circular.title,
-      `${circular.category} ${circular.issued_by} ${circular.description} ${circular.uploader_name}`,
+      `${circular.category} ${circular.issued_by} ${circular.locked ? '' : circular.description} ${circular.uploader_name}`,
     );
     if (!score) continue;
     hits.push({
       id: circular.id,
       kind: 'circular',
       title: circular.title,
-      subtitle: [circular.category, circular.issued_by].filter(Boolean).join(' · ') || 'Circular',
+      subtitle: circular.locked
+        ? 'Locked circular'
+        : [circular.category, circular.issued_by].filter(Boolean).join(' · ') || 'Circular',
       href: `/circulars?id=${encodeURIComponent(circular.id)}`,
       score,
+      locked: circular.locked === true,
+      plans: circular.plans ?? [],
+      section: 'circulars',
     });
   }
 
@@ -380,7 +411,7 @@ export async function searchSite(query: string, options: SearchOptions): Promise
     const score = scoreText(
       q,
       `${chapter.chapter_number} ${chapter.title}`,
-      `${chapter.description ?? ''} ${chapter.project_category_name ?? ''}`,
+      `${chapter.locked ? '' : (chapter.description ?? '')} ${chapter.project_category_name ?? ''}`,
     );
     if (!score) continue;
     const slug = categorySlug(
@@ -392,9 +423,12 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       id: chapter.id,
       kind: 'sor_chapter',
       title: `${chapter.chapter_number} ${chapter.title}`,
-      subtitle: chapter.project_category_name || 'SOR chapter',
+      subtitle: chapter.locked ? 'Locked chapter' : chapter.project_category_name || 'SOR chapter',
       href: slug ? `/sors/${slug}/chapters/${chapter.id}` : '/sors',
       score: score + 2,
+      locked: chapter.locked === true,
+      plans: chapter.plans ?? [],
+      section: 'chapters',
     });
   }
 
@@ -402,7 +436,7 @@ export async function searchSite(query: string, options: SearchOptions): Promise
     const score = scoreText(
       q,
       `${item.item_number} ${item.title}`,
-      `${item.description ?? ''} ${item.scope ?? ''} ${item.chapter_title ?? ''} ${item.chapter_number ?? ''}`,
+      `${item.locked ? '' : (item.description ?? '')} ${item.locked ? '' : (item.scope ?? '')} ${item.chapter_title ?? ''} ${item.chapter_number ?? ''}`,
     );
     if (!score) continue;
     const chapter = chaptersById.get(item.chapter_id);
@@ -415,10 +449,11 @@ export async function searchSite(query: string, options: SearchOptions): Promise
       id: item.id,
       kind: 'sor_item',
       title: `${item.item_number} ${item.title}`,
-      subtitle:
-        [item.chapter_number, item.chapter_title].filter(Boolean).join(' · ') ||
-        chapter?.project_category_name ||
-        'SOR item',
+      subtitle: item.locked
+        ? 'Locked SOR item'
+        : [item.chapter_number, item.chapter_title].filter(Boolean).join(' · ') ||
+          chapter?.project_category_name ||
+          'SOR item',
       href:
         slug && item.chapter_id
           ? `/sors/${slug}/chapters/${item.chapter_id}/items/${item.id}`
@@ -426,6 +461,9 @@ export async function searchSite(query: string, options: SearchOptions): Promise
             ? `/sors/${slug}`
             : '/sors',
       score,
+      locked: item.locked === true,
+      plans: item.plans ?? [],
+      section: 'chapter_items',
     });
   }
 

@@ -3,6 +3,7 @@ import { sanitizeHtml } from '@/lib/sanitize-html';
 import { authHttp } from '@/lib/http';
 import { isPendingChange } from '@/lib/writes';
 import { env } from '@/lib/env';
+import { readContentLock } from '@/lib/plan-access';
 import type { CircularRecord, CircularWrite } from '@/types/content';
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -44,6 +45,7 @@ export function normalizeCircular(value: unknown): CircularRecord {
     uploader_name: asString(record.uploader_name) || '—',
     created_at: asString(record.created_at),
     data_version: Number.isFinite(version) && version > 0 ? version : 1,
+    ...readContentLock(record),
   };
 }
 

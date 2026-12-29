@@ -239,9 +239,12 @@ export function ChapterItemDetailPage() {
 
       <QueryState
         isLoading={itemQuery.isLoading || chapter.isLoading}
-        isError={itemQuery.isError}
-        error={itemQuery.error}
-        onRetry={() => void itemQuery.refetch()}
+        isError={itemQuery.isError || chapter.isError}
+        error={itemQuery.error ?? chapter.error}
+        onRetry={() => {
+          void itemQuery.refetch();
+          void chapter.refetch();
+        }}
       >
         {item ? (
           <div className="mt-4 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-6">

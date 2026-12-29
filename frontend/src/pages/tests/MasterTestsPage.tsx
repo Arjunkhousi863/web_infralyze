@@ -2,6 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Filter, Pencil, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import {
+  LockedBuyButton,
+  LockedContentDialog,
+  LockedMark,
+  useLockedPrompt,
+} from '@/components/billing/locked-content';
 import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
@@ -52,6 +58,7 @@ export function MasterTestsPage() {
   const { status } = useAuth();
   const { can, canAny, ready } = usePermissions();
   const planAccess = usePlanAccess();
+  const locked = useLockedPrompt();
   const listsReady = status !== 'loading';
   const canCreateTests = can(PERM.testsCreate);
   const canEditTests = can(PERM.testsEdit);
@@ -164,7 +171,7 @@ export function MasterTestsPage() {
         if (typeFilter && item.test_type !== typeFilter) return false;
         if (testOnFilter && item.test_on !== testOnFilter) return false;
         if (!q) return true;
-        return [item.name, item.test_type, item.test_on, item.targets, item.method, item.posted_by]
+        return [item.name, item.test_type, item.test_on, item.locked ? '' : item.targets, item.locked ? '' : item.method, item.posted_by]
           .join(' ')
           .toLowerCase()
           .includes(q);
@@ -414,6 +421,7 @@ export function MasterTestsPage() {
                     </th>
                   ) : null}
                   <th className="px-2.5 py-2">Posted by</th>
+                  <th className="px-2.5 py-2 text-right">Access</th>
                   {admin ? <th className="px-2.5 py-2 text-right">Action</th> : null}
                 </tr>
               </thead>
@@ -422,22 +430,41 @@ export function MasterTestsPage() {
                   rows.map((item, index) => (
                     <tr
                       key={item.id || `${item.name}-${index}`}
-                      className="border-t border-line align-top hover:bg-slate-50/80"
+                      className={`border-t border-line align-top hover:bg-slate-50/80 ${item.locked ? 'cursor-pointer' : ''}`}
+                      onClick={() => {
+                        if (!item.locked) return;
+                        locked.showLocked({ title: item.name, section: 'tests', plans: item.plans ?? [] });
+                      }}
                     >
                       <td className="px-2.5 py-1.5 text-muted">{index + 1}</td>
-                      <td className="px-2.5 py-1.5 font-semibold text-ink">{item.name}</td>
+                      <td className="px-2.5 py-1.5 font-semibold text-ink">
+                        <span className="inline-flex items-center gap-2">
+                          {item.name}
+                          {item.locked ? <LockedMark /> : null}
+                        </span>
+                      </td>
                       <td className="px-2.5 py-1.5">
                         <span className="inline-flex rounded-full bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold text-brand">
                           {item.test_type || '—'}
                         </span>
                       </td>
                       <td className="px-2.5 py-1.5">{item.test_on || '—'}</td>
-                      <td className="max-w-sm px-2.5 py-1.5 text-slate-600">{item.targets}</td>
-                      <td className="px-2.5 py-1.5">{item.method || '—'}</td>
+                      <td className="max-w-sm px-2.5 py-1.5 text-slate-600">{item.locked ? '—' : item.targets}</td>
+                      <td className="px-2.5 py-1.5">{item.locked ? '—' : item.method || '—'}</td>
                       {admin ? (
                         <td className="whitespace-nowrap px-2.5 py-1.5">{formatListDate(item.created_at)}</td>
                       ) : null}
                       <td className="px-2.5 py-1.5">{item.posted_by}</td>
+                      <td className="px-2.5 py-1.5 text-right" onClick={(event) => event.stopPropagation()}>
+                        {item.locked ? (
+                          <LockedBuyButton
+                            title={item.name}
+                            section="tests"
+                            plans={item.plans ?? []}
+                            onOpen={locked.showLocked}
+                          />
+                        ) : null}
+                      </td>
                       {canEditTests || canDeleteTests ? (
                         <td className="px-2.5 py-1.5">
                           <div className="flex items-center justify-end gap-2">
@@ -470,7 +497,7 @@ export function MasterTestsPage() {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={admin ? 9 : 7} className="px-3 py-8 text-center text-xs text-muted">
+                    <td colSpan={admin ? 10 : 8} className="px-3 py-8 text-center text-xs text-muted">
                       {search || typeFilter || testOnFilter
                         ? 'No tests match this search.'
                         : 'No tests yet. Posted lab and field tests will appear here.'}
@@ -482,6 +509,7 @@ export function MasterTestsPage() {
           </div>
         </QueryState>
       </section>
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
     </div>
   );
 }

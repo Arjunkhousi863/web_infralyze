@@ -1,4 +1,6 @@
+import { Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { LockedBuyButton, LockedContentDialog, useLockedPrompt } from '@/components/billing/locked-content';
 import { Badge } from '@/components/ui/badge';
 import { projectCategoryIcon } from '@/config/project-category-icons';
 import { cn } from '@/lib/cn';
@@ -11,6 +13,8 @@ export function ProjectCategoryCards({
   categories: ProjectCategory[];
   className?: string;
 }) {
+  const locked = useLockedPrompt();
+
   if (!categories.length) {
     return (
       <p className="rounded-3xl border border-dashed border-line bg-white px-6 py-14 text-center text-sm text-muted">
@@ -20,11 +24,24 @@ export function ProjectCategoryCards({
   }
 
   return (
-    <div className={cn('grid gap-4 md:grid-cols-2', className)}>
-      {categories.map((category) => (
-        <ProjectCategoryCard key={category.id} category={category} />
-      ))}
-    </div>
+    <>
+      <div className={cn('grid gap-4 md:grid-cols-2', className)}>
+        {categories.map((category) => (
+          <ProjectCategoryCard
+            key={category.id}
+            category={category}
+            onLocked={() =>
+              locked.showLocked({
+                title: category.name,
+                section: 'sors',
+                plans: category.plans ?? [],
+              })
+            }
+          />
+        ))}
+      </div>
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
+    </>
   );
 }
 
@@ -34,8 +51,15 @@ function isRoadBridgeSor(category: ProjectCategory) {
   return slug.includes('road') || name.includes('road');
 }
 
-function ProjectCategoryCard({ category }: { category: ProjectCategory }) {
+function ProjectCategoryCard({
+  category,
+  onLocked,
+}: {
+  category: ProjectCategory;
+  onLocked: () => void;
+}) {
   const { Icon } = projectCategoryIcon(category.icon);
+  const locked = category.locked === true;
   const content = (
     <>
       {category.image_url ? (
@@ -58,15 +82,28 @@ function ProjectCategoryCard({ category }: { category: ProjectCategory }) {
         <Icon size={140} strokeWidth={1.25} className="text-white" />
       </div>
       <div className="relative flex h-full min-h-52 flex-col justify-end p-6 text-white">
-        <div className="self-start">
+        <div className="flex items-start justify-between gap-3">
           {category.coming_soon ? (
             <Badge tone="warning">Coming soon</Badge>
+          ) : locked ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-amber-800">
+              <Lock size={12} />
+              Locked
+            </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-bold text-emerald-700">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Live
             </span>
           )}
+          {locked ? (
+            <LockedBuyButton
+              title={category.name}
+              section="sors"
+              plans={category.plans ?? []}
+              onOpen={() => onLocked()}
+            />
+          ) : null}
         </div>
         <h3 className="mt-3 text-2xl font-extrabold leading-tight">{category.name}</h3>
         {!category.coming_soon && isRoadBridgeSor(category) ? (
@@ -83,6 +120,25 @@ function ProjectCategoryCard({ category }: { category: ProjectCategory }) {
       <div
         className="relative min-h-52 cursor-default overflow-hidden rounded-2xl opacity-95"
         aria-disabled="true"
+      >
+        {content}
+      </div>
+    );
+  }
+
+  if (locked) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onLocked}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onLocked();
+          }
+        }}
+        className="group relative min-h-52 cursor-pointer overflow-hidden rounded-2xl text-left"
       >
         {content}
       </div>

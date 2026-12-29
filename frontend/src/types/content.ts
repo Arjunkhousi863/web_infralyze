@@ -1,3 +1,5 @@
+import type { ContentLock } from '@/types/billing';
+
 export type Page<T> = {
   items: T[];
   total: number;
@@ -102,7 +104,7 @@ export type LabNote = {
 
 export type LabType = 'private' | 'government';
 
-export type Lab = {
+export type Lab = ContentLock & {
   id: string;
   name: string;
   lab_type: string;
@@ -346,7 +348,7 @@ export type CircularIssuerInput = {
   sort_order: number;
 };
 
-export type CircularRecord = {
+export type CircularRecord = ContentLock & {
   id: string;
   title: string;
   circular_date: string;
@@ -396,7 +398,7 @@ export type TestMaterialInput = TestLookupInput & {
   is_standard?: boolean;
 };
 
-export type MasterTest = {
+export type MasterTest = ContentLock & {
   id: string;
   name: string;
   test_type: string;
@@ -422,7 +424,7 @@ export type MasterTestInput = {
   data_version: number;
 };
 
-export type AcceptanceCriterion = {
+export type AcceptanceCriterion = ContentLock & {
   id: string;
   name: string;
   criteria: string;
@@ -438,7 +440,7 @@ export type AcceptanceCriterionInput = {
   data_version: number;
 };
 
-export type Chapter = {
+export type Chapter = ContentLock & {
   id: string;
   project_category_id: string;
   project_category_name?: string | null;
@@ -543,7 +545,7 @@ export type ChapterItemMaterialTests = {
   tests: ChapterItemMaterialTest[];
 };
 
-export type ChapterItem = {
+export type ChapterItem = ContentLock & {
   id: string;
   chapter_id: string;
   chapter_number?: string | null;
@@ -592,7 +594,7 @@ export type ChapterItemListParams = {
   search?: string;
 };
 
-export type ProjectCategory = {
+export type ProjectCategory = ContentLock & {
   id: string;
   name: string;
   slug: string;

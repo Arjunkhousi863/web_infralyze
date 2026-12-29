@@ -1,4 +1,5 @@
-import { Search } from 'lucide-react';
+import { Lock, Search } from 'lucide-react';
+import { LockedContentDialog, useLockedPrompt } from '@/components/billing/locked-content';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -31,6 +32,7 @@ export function GlobalSearch({
   const listId = useId();
   const rootRef = useRef<HTMLFormElement>(null);
   const [query, setQuery] = useState('');
+  const locked = useLockedPrompt();
   const [results, setResults] = useState<GlobalSearchHit[]>([]);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -85,9 +87,17 @@ export function GlobalSearch({
     return () => document.removeEventListener('pointerdown', onPointerDown);
   }, [open]);
 
-  async function go(href: string) {
+  async function go(href: string, hit?: GlobalSearchHit | null) {
     setOpen(false);
     onNavigate?.();
+    if (hit?.locked) {
+      locked.showLocked({
+        title: hit.title,
+        section: hit.section || 'sors',
+        plans: hit.plans ?? [],
+      });
+      return;
+    }
     navigate(href);
   }
 
@@ -97,7 +107,8 @@ export function GlobalSearch({
     if (q.length < 2) return;
     const hits = searched === q && !loading ? results : await searchSite(q, { signedIn, admin, staff });
     const chosen = open && hits[active] && searched === q ? hits[active] : null;
-    await go(chosen?.href ?? bestDestination(q, hits));
+    const chosenHit = chosen ?? hits.find((hit) => hit.href === bestDestination(q, hits)) ?? null;
+    await go(chosenHit?.href ?? bestDestination(q, hits), chosenHit);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -118,6 +129,7 @@ export function GlobalSearch({
   const visible = results.slice(0, 8);
 
   return (
+    <>
     <form
       ref={rootRef}
       onSubmit={(event) => void submitSearch(event)}
@@ -167,7 +179,7 @@ export function GlobalSearch({
             visible.map((hit, index) => (
               <Link
                 key={`${hit.kind}-${hit.id}`}
-                to={hit.href}
+                to={hit.locked ? location.pathname : hit.href}
                 role="option"
                 aria-selected={index === active}
                 className={cn(
@@ -175,13 +187,19 @@ export function GlobalSearch({
                   index === active ? 'bg-blue-50' : 'hover:bg-slate-50',
                 )}
                 onMouseEnter={() => setActive(index)}
-                onClick={() => {
+                onClick={(event) => {
+                  if (hit.locked) {
+                    event.preventDefault();
+                    void go(hit.href, hit);
+                    return;
+                  }
                   setOpen(false);
                   onNavigate?.();
                 }}
               >
                 <span className="block text-[11px] font-bold uppercase tracking-wide text-brand">
                   {globalKindLabel(hit.kind)}
+                  {hit.locked ? <Lock size={11} className="ml-1 inline" /> : null}
                 </span>
                 <span className="mt-0.5 block truncate text-sm font-semibold text-navy">{hit.title}</span>
                 <span className="block truncate text-xs text-muted">{hit.subtitle}</span>
@@ -205,5 +223,7 @@ export function GlobalSearch({
         </div>
       ) : null}
     </form>
+    <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
+    </>
   );
 }

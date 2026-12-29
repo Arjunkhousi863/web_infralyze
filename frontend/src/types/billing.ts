@@ -181,7 +181,13 @@ export type PlanRequiredPlan = {
   id: string;
   name: string;
   price_inr: number;
+  price_paise?: number;
   code?: string | null;
+};
+
+export type ContentLock = {
+  locked?: boolean;
+  plans?: PlanRequiredPlan[];
 };
 
 export type PlanRequiredDetail = {

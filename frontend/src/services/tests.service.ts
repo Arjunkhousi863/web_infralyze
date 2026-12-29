@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { readCriteria } from '@/lib/criteria-document';
 import { authHttp } from '@/lib/http';
+import { readContentLock } from '@/lib/plan-access';
 import type {
   AcceptanceCriterion,
   AcceptanceCriterionInput,
@@ -117,6 +118,7 @@ export function normalizeMasterTest(value: unknown): MasterTest {
     operation_ids: asIdList(record.operation_ids || record.operations),
     material_names: materialNames.length ? materialNames : [...materials, ...operations],
     data_version: Number.isFinite(version) ? version : 1,
+    ...readContentLock(record),
   };
 }
 
@@ -135,6 +137,7 @@ export function normalizeCriterion(value: unknown): AcceptanceCriterion {
     posted_by: asString(record.uploader_name) || personName(record),
     created_at: asString(record.created_at || record.date_added),
     data_version: Number.isFinite(version) && version > 0 ? version : 1,
+    ...readContentLock(record),
   };
 }
 

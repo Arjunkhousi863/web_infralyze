@@ -239,12 +239,27 @@ function planFromUnknown(value: unknown): PlanRequiredPlan | null {
   const id = asString(record.id);
   if (!id) return null;
   const price = Number(record.price_inr);
+  const paise = Number(record.price_paise);
   return {
     id,
     name: asString(record.name) || 'Plan',
-    price_inr: Number.isFinite(price) ? price : 0,
+    price_inr: Number.isFinite(price) ? price : Number.isFinite(paise) ? paise / 100 : 0,
+    price_paise: Number.isFinite(paise) ? paise : undefined,
     code: asString(record.code) || null,
   };
+}
+
+export function readContentLock(value: unknown): { locked: boolean; plans: PlanRequiredPlan[] } {
+  const record = asRecord(value);
+  const locked = record?.locked === true;
+  const plans = Array.isArray(record?.plans)
+    ? record.plans.map(planFromUnknown).filter((plan): plan is PlanRequiredPlan => Boolean(plan))
+    : [];
+  return { locked, plans: locked ? plans : [] };
+}
+
+export function isContentLocked(item: { locked?: boolean } | null | undefined): boolean {
+  return item?.locked === true;
 }
 
 export function getPlanRequiredDetail(error: unknown): PlanRequiredDetail | null {

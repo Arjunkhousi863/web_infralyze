@@ -1,7 +1,13 @@
 import { Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { SectionLockNote } from '@/components/billing/plan-access-gate';
+import { PlanAccessGate, SectionLockNote } from '@/components/billing/plan-access-gate';
+import {
+  LockedBuyButton,
+  LockedContentDialog,
+  LockedMark,
+  useLockedPrompt,
+} from '@/components/billing/locked-content';
 import { Breadcrumbs, Container, PageHeader } from '@/components/layout/page';
 import { EmptyState, QueryState } from '@/components/ui/query-state';
 import { useChapters, useProjectCategories } from '@/hooks/queries';
@@ -17,6 +23,7 @@ export function ChaptersPage() {
   const { status } = useAuth();
   const { can, canAny } = usePermissions();
   const planAccess = usePlanAccess();
+  const locked = useLockedPrompt();
   const canManageChapters = canAny(CHAPTER_WRITE_PERMS);
   const showDescription = can(PERM.chaptersSeeDescription);
   const categories = useProjectCategories();
@@ -65,6 +72,17 @@ export function ChaptersPage() {
             title="Coming soon"
             body="Chapters for this schedule will appear here once it is published."
           />
+        ) : category.locked ? (
+          <PlanAccessGate
+            detail={{
+              code: 'PLAN_REQUIRED',
+              message: 'Buy a plan to access this content.',
+              section: 'sors',
+              resource_id: category.id,
+              login_required: status !== 'authenticated',
+              plans: category.plans ?? [],
+            }}
+          />
         ) : (
           <QueryState
             isLoading={chapters.isLoading}
@@ -110,6 +128,7 @@ export function ChaptersPage() {
                         <th className="whitespace-nowrap px-4 py-3">Chapter no.</th>
                         <th className="px-4 py-3">Chapter name</th>
                         {showDescription ? <th className="px-4 py-3">Description</th> : null}
+                        <th className="px-4 py-3 text-right">Access</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -117,17 +136,42 @@ export function ChaptersPage() {
                         <tr
                           key={chapter.id}
                           className="cursor-pointer border-t border-line align-top hover:bg-slate-50"
-                          onClick={() => navigate(`/sors/${slug}/chapters/${chapter.id}`)}
+                          onClick={() => {
+                            if (chapter.locked) {
+                              locked.showLocked({
+                                title: `${chapter.chapter_number} ${chapter.title}`,
+                                section: 'chapters',
+                                plans: chapter.plans ?? [],
+                              });
+                              return;
+                            }
+                            navigate(`/sors/${slug}/chapters/${chapter.id}`);
+                          }}
                         >
                           <td className="whitespace-nowrap px-4 py-3 font-semibold text-ink">
                             {chapter.chapter_number}
                           </td>
-                          <td className="px-4 py-3 font-medium text-brand">{chapter.title}</td>
+                          <td className="px-4 py-3 font-medium text-brand">
+                            <span className="inline-flex items-center gap-2">
+                              {chapter.title}
+                              {chapter.locked ? <LockedMark /> : null}
+                            </span>
+                          </td>
                           {showDescription ? (
                             <td className="px-4 py-3 text-muted">
-                              {chapter.description?.trim() || '—'}
+                              {chapter.locked ? '—' : chapter.description?.trim() || '—'}
                             </td>
                           ) : null}
+                          <td className="px-4 py-3 text-right" onClick={(event) => event.stopPropagation()}>
+                            {chapter.locked ? (
+                              <LockedBuyButton
+                                title={`${chapter.chapter_number} ${chapter.title}`}
+                                section="chapters"
+                                plans={chapter.plans ?? []}
+                                onOpen={locked.showLocked}
+                              />
+                            ) : null}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -149,6 +193,7 @@ export function ChaptersPage() {
           </QueryState>
         )}
       </Container>
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
     </>
   );
 }

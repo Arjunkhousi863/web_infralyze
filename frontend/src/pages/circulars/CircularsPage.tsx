@@ -2,6 +2,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, FileText, Filter, Pencil, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import {
+  LockedBuyButton,
+  LockedContentDialog,
+  LockedMark,
+  useLockedPrompt,
+} from '@/components/billing/locked-content';
 import { PlanAccessGate, SectionLockNote } from '@/components/billing/plan-access-gate';
 import { PageShell, PageTitle } from '@/components/layout/page';
 import { QueryState } from '@/components/ui/query-state';
@@ -62,6 +68,7 @@ export function CircularsPage() {
   const { status } = useAuth();
   const { can, canAny } = usePermissions();
   const planAccess = usePlanAccess();
+  const locked = useLockedPrompt();
   const canCreateCirculars = can(PERM.circularsCreate);
   const canEditCirculars = can(PERM.circularsEdit);
   const canDeleteCirculars = can(PERM.circularsDelete);
@@ -238,7 +245,7 @@ export function CircularsPage() {
         if (categoryFilter && item.category !== categoryFilter) return false;
         if (issuerFilter && item.issued_by !== issuerFilter) return false;
         if (!needle) return true;
-        return [item.title, item.category, item.issued_by, item.description, item.uploader_name]
+        return [item.title, item.category, item.issued_by, item.locked ? '' : item.description, item.uploader_name]
           .join(' ')
           .toLowerCase()
           .includes(needle);
@@ -252,6 +259,10 @@ export function CircularsPage() {
   }, [records, search, categoryFilter, issuerFilter, newestFirst]);
 
   async function openCircular(item: CircularRecord) {
+    if (item.locked) {
+      locked.showLocked({ title: item.title, section: 'circulars', plans: item.plans ?? [] });
+      return;
+    }
     setPlanRequired(null);
     setViewing(item);
     setViewLoading(true);
@@ -280,7 +291,7 @@ export function CircularsPage() {
     if (status === 'loading' || listLoading || openedId.current === openId) return;
     const item = records.find((row) => row.id === openId);
     openedId.current = openId;
-    if (item) {
+    if (item && !item.locked) {
       void openCircular(item);
       return;
     }
@@ -647,8 +658,11 @@ export function CircularsPage() {
                         <div className="flex items-start gap-2">
                           <FileText size={15} className="mt-0.5 shrink-0 text-rose-500" />
                           <div className="min-w-0">
-                            <p className="font-semibold text-ink">{item.title}</p>
-                            {item.description ? (
+                            <p className="inline-flex items-center gap-2 font-semibold text-ink">
+                              {item.title}
+                              {item.locked ? <LockedMark /> : null}
+                            </p>
+                            {!item.locked && item.description ? (
                               <p className="mt-0.5 line-clamp-1 text-xs text-muted">{item.description}</p>
                             ) : null}
                           </div>
@@ -673,6 +687,15 @@ export function CircularsPage() {
                       ) : null}
                       <td className="px-3 py-2.5" onClick={(event) => event.stopPropagation()}>
                         <div className="flex items-center justify-end gap-2 text-slate-400">
+                          {item.locked ? (
+                            <LockedBuyButton
+                              title={item.title}
+                              section="circulars"
+                              plans={item.plans ?? []}
+                              onOpen={locked.showLocked}
+                            />
+                          ) : (
+                            <>
                           <button
                             type="button"
                             aria-label={`View ${item.title}`}
@@ -689,6 +712,8 @@ export function CircularsPage() {
                           >
                             <Download size={15} />
                           </button>
+                            </>
+                          )}
                           {canEditCirculars ? (
                               <button
                                 type="button"
@@ -820,6 +845,7 @@ export function CircularsPage() {
           </div>
         </div>
       ) : null}
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
     </PageShell>
   );
 }

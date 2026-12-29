@@ -3,6 +3,12 @@ import { Copy, Eye, Filter, FlaskConical, GripVertical, Pencil, Search, Trash2 }
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { LoginRequiredDialog } from '@/components/auth/login-required-dialog';
+import {
+  LockedBuyButton,
+  LockedContentDialog,
+  LockedMark,
+  useLockedPrompt,
+} from '@/components/billing/locked-content';
 import { SectionLockNote } from '@/components/billing/plan-access-gate';
 import { Breadcrumbs, Container } from '@/components/layout/page';
 import { SorPager } from '@/components/sor/sor-pager';
@@ -75,6 +81,7 @@ export function ChapterItemsPage() {
   const admin = canAny(CHAPTER_ITEM_WRITE_PERMS);
   const planAccess = usePlanAccess();
   const { loginOpen, loginNext, requireLogin, closeLogin } = useLoginRequired();
+  const locked = useLockedPrompt();
   const toast = useToast();
   const client = useQueryClient();
   const categories = useProjectCategories();
@@ -100,6 +107,14 @@ export function ChapterItemsPage() {
   }, [items.data]);
 
   function openItem(item: ChapterItem) {
+    if (item.locked) {
+      locked.showLocked({
+        title: `${item.item_number} ${item.title}`,
+        section: 'chapter_items',
+        plans: item.plans ?? [],
+      });
+      return;
+    }
     const href = `/sors/${slug}/chapters/${chapterId}/items/${item.id}`;
     navigate(href);
   }
@@ -111,9 +126,9 @@ export function ChapterItemsPage() {
       return [
         item.item_number,
         item.title,
-        item.description ?? '',
+        item.locked ? '' : (item.description ?? ''),
         item.unit ?? '',
-        item.rate == null ? '' : String(item.rate),
+        item.locked || item.rate == null ? '' : String(item.rate),
         item.added_by_name ?? '',
       ]
         .join(' ')
@@ -545,16 +560,19 @@ export function ChapterItemsPage() {
                                 {item.item_number}
                               </td>
                               <td className="min-w-48 px-3 py-3 font-semibold text-brand">
-                                {item.title}
+                                <span className="inline-flex items-center gap-2">
+                                  {item.title}
+                                  {item.locked ? <LockedMark /> : null}
+                                </span>
                               </td>
                               <td className="min-w-72 px-3 py-3 text-muted">
-                                <InlineRichText value={item.description} />
+                                {item.locked ? '—' : <InlineRichText value={item.description} />}
                               </td>
                               <td className="whitespace-nowrap px-3 py-3">
                                 {item.unit?.trim() || '—'}
                               </td>
                               <td className="whitespace-nowrap px-3 py-3 font-medium">
-                                {formatRate(item.rate)}
+                                {item.locked ? '—' : formatRate(item.rate)}
                               </td>
                               {admin ? (
                                 <td className="whitespace-nowrap px-3 py-3 text-muted">
@@ -563,14 +581,23 @@ export function ChapterItemsPage() {
                               ) : null}
                               <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
                                 <div className="flex items-center gap-1">
-                                  <button
-                                    type="button"
-                                    aria-label={`View ${item.item_number}`}
-                                    className="grid h-8 w-8 place-items-center rounded-lg text-brand hover:bg-blue-50"
-                                    onClick={() => openItem(item)}
-                                  >
-                                    <Eye size={15} />
-                                  </button>
+                                  {item.locked ? (
+                                    <LockedBuyButton
+                                      title={`${item.item_number} ${item.title}`}
+                                      section="chapter_items"
+                                      plans={item.plans ?? []}
+                                      onOpen={locked.showLocked}
+                                    />
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      aria-label={`View ${item.item_number}`}
+                                      className="grid h-8 w-8 place-items-center rounded-lg text-brand hover:bg-blue-50"
+                                      onClick={() => openItem(item)}
+                                    >
+                                      <Eye size={15} />
+                                    </button>
+                                  )}
                                   {canManageDetails ? (
                                       <button
                                         type="button"
@@ -648,6 +675,7 @@ export function ChapterItemsPage() {
         ) : null}
       </QueryState>
       <LoginRequiredDialog open={loginOpen} next={loginNext} onClose={closeLogin} />
+      <LockedContentDialog prompt={locked.prompt} onClose={locked.closeLocked} />
     </Container>
   );
 }
